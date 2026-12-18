@@ -2,6 +2,11 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v3.0.1 – Herzen sichtbar
+
+1. Mit jemandem im Dorf reden: Rechts neben dem Namen stehen jetzt die zehn Freundschaftsherzen (volle rot, angefangene blass). Vorher fehlten sie, weil die Schrift kein Herz-Zeichen hat.
+2. Bei einem gestreichelten Tier steht jetzt „Mimi · 2 Herzen“ statt „Mimi (2 )“.
+
 ## v3.0 – fehlerfrei spielbar
 
 1. Handy: Im Laden einen Platz antippen. Erst steht nur da, was er bringt. Ein zweiter Tipp auf denselben Platz verkauft. Das Gleiche gilt beim Kaufen, an der Werkbank, in der Küche und bei Talenten.

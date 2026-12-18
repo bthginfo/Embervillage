@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1 (2026-12-18)
+
+- Freundschaftsherzen im Gespräch sind sichtbar (vorher fehlte das Herz-Zeichen in der Schrift)
+- Tier-Hinweis zeigt „Mimi · 2 Herzen“
+- Test prüft jedes Zeichen der Spieltexte gegen die Schriften
+
 ## 3.0.0 (2026-12-18)
 
 - Spielstände gehen nicht mehr verloren: Sicherung vor jedem Speichern, ein kaputter Platz wird als Fehler gezeigt und nie überschrieben

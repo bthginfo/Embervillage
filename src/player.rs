@@ -461,7 +461,10 @@ fn act(
         Near::Ranch(crate::ranchview::RanchNear::Animal(id)) => match game.ranch.animals.iter().find(|a| a.id == id) {
             Some(a) if a.ready.is_some() => format!("{} nehmen", a.kind.def().product.name()),
             Some(a) if !a.petted => format!("{} streicheln", a.name),
-            Some(a) => format!("{} ({} ♥)", a.name, a.hearts()),
+            Some(a) => match a.hearts() {
+                1 => format!("{} · 1 Herz", a.name),
+                h => format!("{} · {h} Herzen", a.name),
+            },
             None => "Tier".to_string(),
         },
         Near::Wild(w) => match w.node {

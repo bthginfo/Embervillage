@@ -120,14 +120,23 @@ fn shapes(shape: Shape, a: u32, b: u32) -> Vec<(P, u32)> {
 
 pub fn paint(item: Item) -> Image {
     let d = item.def();
-    let prims = shapes(d.shape, d.color, d.accent);
+    paint_shapes(&shapes(d.shape, d.color, d.accent))
+}
+
+/// The friendship heart: white, so the picture can be tinted (the font has no heart in it).
+pub fn paint_heart() -> Image {
+    use P::*;
+    paint_shapes(&[(Circle(22.0, 25.0, 12.0), 0xffffff), (Circle(42.0, 25.0, 12.0), 0xffffff), (Tri(11.0, 29.0, 53.0, 29.0, 32.0, 54.0), 0xffffff)])
+}
+
+fn paint_shapes(prims: &[(P, u32)]) -> Image {
     let mut data = vec![0u8; (N * N * 4) as usize];
     for y in 0..N {
         for x in 0..N {
             let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
             let mut col = [0.0f32; 3];
             let mut alpha = 0.0f32;
-            for (p, c) in &prims {
+            for (p, c) in prims {
                 let dist = sd(*p, fx, fy);
                 // the dark outline under the shape
                 let out = (1.0 - (dist - 2.2).clamp(0.0, 1.0)).clamp(0.0, 1.0);
@@ -164,9 +173,13 @@ pub fn paint(item: Item) -> Image {
 }
 
 #[derive(Resource, Default)]
-pub struct Icons(HashMap<Item, Handle<Image>>);
+pub struct Icons(HashMap<Item, Handle<Image>>, Option<Handle<Image>>);
 
 impl Icons {
+    pub fn heart(&mut self, images: &mut Assets<Image>) -> Handle<Image> {
+        self.1.get_or_insert_with(|| images.add(paint_heart())).clone()
+    }
+
     pub fn get(&mut self, images: &mut Assets<Image>, item: Item) -> Handle<Image> {
         self.0.entry(item).or_insert_with(|| images.add(paint(item))).clone()
     }
@@ -175,6 +188,15 @@ impl Icons {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_heart_is_filled_in_the_middle_and_free_at_the_edge() {
+        let img = paint_heart();
+        let data = img.data.as_ref().unwrap();
+        let a = |x: u32, y: u32| data[((y * N + x) * 4 + 3) as usize];
+        assert!(a(32, 36) > 250 && a(22, 25) > 250 && a(42, 25) > 250);
+        assert!(a(32, 4) < 10 && a(2, 60) < 10 && a(60, 60) < 10);
+    }
 
     #[test]
     fn every_icon_has_something_in_it() {

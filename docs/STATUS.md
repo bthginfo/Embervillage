@@ -72,6 +72,7 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
   - Jahres-Test: zwei Spieljahre mit drei Seeds, ganzer Tag bis spät nachts, Speichern und Laden jeden Abend und mittags, Bilanz der Gegenstände, Mine bis Ebene 30 und tiefer, alle Feste und Szenen.
   - Bots prüfen sich selbst (`CHECK … ok/FAIL`), `tools/autotest.sh` bricht bei einem FAIL ab.
   - Code ohne Clippy-Warnungen.
+- **v3.0.1** Freundschaftsherzen im Gespräch sind sichtbar (gemaltes Symbol statt eines Zeichens, das die Schrift nicht hat). Tier-Hinweis „Mimi · 2 Herzen“. Ein Test prüft alle Zeichen der Spieltexte gegen die Schriften.
 
 ## Offen / bekannt
 
@@ -83,5 +84,5 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
 
 ## Tests
 
-- `cargo test`: 101 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit).
+- `cargo test`: 103 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit, gemaltes Herz, jedes Zeichen der Spieltexte ist in den Schriften).
 - Bots `farm`, `village`, `mine`, `home`, `work`, `friends`, `fest`, `guard` mit Screenshots geprüft.

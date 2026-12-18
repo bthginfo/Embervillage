@@ -642,13 +642,14 @@ fn talk_input(
     }
 }
 
-fn hearts(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, n: Npc) {
+fn hearts(p: &mut ChildSpawnerCommands, heart: &Handle<Image>, game: &Game, n: Npc) {
     let b = game.bond(n);
     p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(3), align_items: AlignItems::Center, ..default() }).with_children(|h| {
         for i in 0..10 {
             let full = (b.points / HEART) > i;
             let part = !full && b.points / HEART == i && b.points % HEART > 0;
-            h.spawn(text(ga, "♥", FontKind::Bold, 17.0, if full { BERRY } else if part { BERRY.with_alpha(0.45) } else { Color::srgba(1.0, 1.0, 1.0, 0.15) }));
+            let tint = if full { BERRY } else if part { BERRY.with_alpha(0.45) } else { Color::srgba(1.0, 1.0, 1.0, 0.15) };
+            h.spawn((ImageNode { image: heart.clone(), color: tint, ..default() }, Node { width: px(15), height: px(15), ..default() }));
         }
     });
 }
@@ -706,13 +707,14 @@ fn draw_talk(
     match *open {
         OpenPanel::Talk(n) => {
             let opts = options(&game, n, !ts.scene.is_empty());
+            let heart = icons.heart(&mut images);
             commands.entity(root).with_children(|bg| {
                 bg.spawn(panel(px(780), Val::Auto)).with_children(|p| {
                     p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(14), align_items: AlignItems::Center, ..default() }).with_children(|r| {
                         r.spawn(text(&ga, n.name(), FontKind::Title, 28.0, HONEY_HI));
                         r.spawn(text(&ga, n.def().role, FontKind::Ui, 15.0, CREAM_DIM));
                         r.spawn(Node { flex_grow: 1.0, ..default() });
-                        hearts(r, &ga, &game, n);
+                        hearts(r, &heart, &game, n);
                     });
                     p.spawn((Node { padding: UiRect::axes(px(4), px(10)), min_height: px(64), ..default() },)).with_children(|l| {
                         l.spawn(text(&ga, ts.line.clone(), FontKind::Body, 19.0, CREAM));

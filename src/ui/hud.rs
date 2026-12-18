@@ -328,7 +328,7 @@ fn spawn_hud(mut commands: Commands, ga: Res<GameAssets>) {
 
 fn weather_word(w: Weather) -> &'static str {
     match w {
-        Weather::Sun => "☀ Sonnig",
+        Weather::Sun => "Sonnig",
         Weather::Rain => "Regen",
         Weather::Snow => "Schnee",
     }

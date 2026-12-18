@@ -48,6 +48,7 @@ Grundlage: der 2.0-Stand, die v3-Arbeit im Code (Jahres-Test, Clippy-Aufräumen,
   - Küche, Förderkorb und Aushang bauen sich nur noch bei Eingaben neu auf.
 - **Bots:** Sie schreiben Prüfungen („CHECK … ok/FAIL“), und das Testskript bricht bei einem FAIL ab. Die Szenen-Prüfung verlangt, dass die Szene zu Ende und das Fenster zu ist.
 - **Sommerfest:** Ein Suppentopf mit Feuer ersetzt das Fass. Man läuft nicht mehr durch ihn hindurch.
+- **Nach dem Release (3.0.1):** Die Bot-Läufe Dorf, Hof und Mine zeigten einen alten Fehler: Die Schrift hat kein Herz-Zeichen. Die Freundschaftsherzen im Gespräch waren deshalb seit v0.2 unsichtbar, und beim Tier stand „Mimi (0 )“. Das Herz ist jetzt ein gemaltes Symbol. Ein Test prüft jetzt jedes Zeichen in den Spieltexten gegen die Schriften.
 - **Verschoben:** einheitliche Absagen aller Läden (es klingt nur anders, die Zeiten stimmen). Englische Texte und Store-Vorbereitung kommen nur auf Anweisung.
 
 ## v2.0 – Runde auf dem Papier (2026-12-18)

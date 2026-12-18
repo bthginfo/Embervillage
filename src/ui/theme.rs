@@ -215,3 +215,47 @@ pub fn hint_row(parent: &mut ChildSpawnerCommands, ga: &GameAssets, device: Devi
         });
 }
 
+
+#[cfg(test)]
+mod tests {
+    /// Every character the game writes on screen is in its fonts (a missing one is just a gap, the ♥ of 0.1-3.0 was).
+    /// Titles (Cinzel) only carry names and headings, so the three text fonts are checked.
+    #[test]
+    fn every_character_in_the_code_is_in_the_fonts() {
+        let root = env!("CARGO_MANIFEST_DIR");
+        let fonts: Vec<Vec<u8>> = ["Alegreya.ttf", "AlegreyaSans-Medium.ttf", "AlegreyaSans-Bold.ttf"].iter().map(|f| std::fs::read(format!("{root}/assets/fonts/{f}")).unwrap()).collect();
+        let faces: Vec<ttf_parser::Face> = fonts.iter().map(|d| ttf_parser::Face::parse(d, 0).unwrap()).collect();
+        let mut missing = Vec::new();
+        let mut stack = vec![std::path::PathBuf::from(format!("{root}/src"))];
+        while let Some(dir) = stack.pop() {
+            for e in std::fs::read_dir(dir).unwrap() {
+                let path = e.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                if path.extension().is_none_or(|x| x != "rs") {
+                    continue;
+                }
+                for (i, line) in std::fs::read_to_string(&path).unwrap().lines().enumerate() {
+                    let t = line.trim_start();
+                    if t.starts_with("//") {
+                        continue;
+                    }
+                    // (only what stands in quotes: a comment behind the code is not shown)
+                    let mut quoted = false;
+                    let mut prev = ' ';
+                    for ch in line.chars() {
+                        if ch == '"' && prev != '\\' {
+                            quoted = !quoted;
+                        } else if quoted && !ch.is_ascii() && faces.iter().any(|f| f.glyph_index(ch).is_none()) {
+                            missing.push(format!("{}:{} {ch:?}", path.display(), i + 1));
+                        }
+                        prev = ch;
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "not in the fonts: {missing:?}");
+    }
+}
