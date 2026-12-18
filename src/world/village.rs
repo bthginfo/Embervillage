@@ -35,6 +35,15 @@ pub struct Building {
 }
 
 impl Building {
+    /// How wide and how high (above the ground) it stands in the camera's way: a house is about as high as it is
+    /// wide, the roof included; the well, a small roof on posts, is 0.83 of its scale high and 0.34 of it out.
+    pub fn view_block(&self) -> (f32, f32) {
+        if self.id == BuildingId::Well {
+            (self.scale * 0.34 + 0.6, self.scale * 0.83)
+        } else {
+            (self.radius + 0.6, self.radius * 2.2 + 1.0)
+        }
+    }
     pub fn yaw(&self) -> f32 {
         // (the town's models have their door on +z: turned by yaw, +z goes to (sin, cos))
         self.face.x.atan2(self.face.y)
@@ -142,9 +151,8 @@ pub fn spawn_village(commands: &mut Commands, server: &AssetServer, terrain: &Te
             DespawnOnExit(AppState::Playing),
         ));
         colliders.add(b.pos, b.radius * 0.85);
-        if b.radius >= 2.5 {
-            crowns.add(b.pos, b.radius + 0.6, h - 2.0);
-        }
+        let (r, top) = b.view_block();
+        crowns.add_house(b.pos, r, h - 2.0, h + top);
     }
     for (path, pos, yaw, scale, col) in dressing() {
         let h = terrain.height(pos.x, pos.y);
@@ -209,6 +217,23 @@ mod tests {
             for b in all.iter().skip(i + 1) {
                 assert!(a.pos.distance(b.pos) > a.radius + b.radius + 2.0, "{:?} and {:?} overlap", a.id, b.id);
             }
+        }
+    }
+    /// Every building, the well on the square included, pulls the camera in before it, so that its roof never hides
+    /// the hero; seen from high above its roof it does not.
+    #[test]
+    fn every_building_keeps_the_camera_out() {
+        for b in buildings() {
+            let mut cr = super::super::props::Crowns::default();
+            let (r, top) = b.view_block();
+            cr.add_house(b.pos, r, -2.0, top);
+            let stand = b.radius * 0.85 + 0.4;
+            let from = Vec3::new(b.pos.x + stand, 1.1, b.pos.y);
+            let across = Vec3::new(-1.0, 0.45, 0.0).normalize();
+            assert!(cr.first_block(from, across, 13.0).is_some(), "{:?} does not keep the camera out", b.id);
+            let away = Vec3::new(1.0, 0.45, 0.0).normalize();
+            assert!(cr.first_block(from, away, 13.0).is_none(), "{:?} pulls the camera in when looking away", b.id);
+            assert!(cr.first_block(Vec3::new(b.pos.x + stand, top + 1.0, b.pos.y), Vec3::NEG_X, 13.0).is_none(), "{:?} has no roof", b.id);
         }
     }
 }

@@ -1,6 +1,9 @@
 //! Embervillage – a cosy farming and life game on an island, for Android tablets and phones (controller or touch)
 //! and the desktop.
 
+// (Bevy systems take many parameters and queries with long types: that is the way of the engine)
+#![allow(clippy::type_complexity, clippy::too_many_arguments)]
+
 pub mod assets;
 pub mod audio;
 pub mod below;

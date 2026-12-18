@@ -4,6 +4,7 @@ use crate::game::festival::Festival;
 use crate::game::Game;
 use crate::states::AppState;
 use crate::world::layout::SQUARE;
+use crate::world::meshgen::{cone, cuboid, ico, MeshBuf};
 use crate::world::terrain::Terrain;
 use bevy::prelude::*;
 use std::f32::consts::TAU;
@@ -33,7 +34,6 @@ fn things(f: Festival) -> Vec<(&'static str, Vec2, f32, f32)> {
             v.push(("models/town/crate_B_big.gltf", Vec2::new(-12.0, 5.0), 0.2, 3.0));
         }
         Festival::Summer => {
-            v.push(("models/dungeon/keg_decorated.glb", Vec2::new(0.0, -12.5), 0.0, 1.4));
             v.push(("models/dungeon/table_long_decorated_A.glb", Vec2::new(11.0, 6.0), 1.2, 1.1));
             v.push(("models/dungeon/table_long_decorated_A.glb", Vec2::new(-11.0, 6.0), -1.2, 1.1));
         }
@@ -53,7 +53,50 @@ fn things(f: Festival) -> Vec<(&'static str, Vec2, f32, f32)> {
     v
 }
 
-fn dress_square(mut commands: Commands, game: Res<Game>, mut dressed: ResMut<Dressed>, server: Res<AssetServer>, terrain: Res<Terrain>, old: Query<Entity, With<FestThing>>) {
+/// Where Ole's soup pot stands at the summer festival.
+const POT: Vec2 = Vec2::new(0.0, -12.5);
+
+/// Ole's great soup pot over a little fire: an iron belly, soup inside, three legs, logs and flames.
+fn soup_pot() -> Mesh {
+    let mut mb = MeshBuf::default();
+    let iron = LinearRgba::from(Color::srgb(0.16, 0.15, 0.15));
+    let soup = LinearRgba::from(Color::srgb(0.85, 0.5, 0.18));
+    let wood = LinearRgba::from(Color::srgb(0.42, 0.26, 0.14));
+    // (the belly, squashed round, and its rim)
+    mb.add_solid(&ico(1.0, 2), Transform::from_xyz(0.0, 1.25, 0.0).with_scale(Vec3::new(1.35, 0.95, 1.35)), iron);
+    mb.add_solid(&ico(1.0, 2), Transform::from_xyz(0.0, 2.05, 0.0).with_scale(Vec3::new(1.28, 0.12, 1.28)), iron * 1.3);
+    mb.add_solid(&ico(1.0, 2), Transform::from_xyz(0.0, 2.12, 0.0).with_scale(Vec3::new(1.12, 0.06, 1.12)), soup);
+    for k in 0..3 {
+        let a = k as f32 / 3.0 * TAU;
+        let d = Vec2::from_angle(a) * 0.95;
+        mb.add_solid(&cuboid(0.16, 0.7, 0.16), Transform::from_xyz(d.x, 0.35, d.y), iron);
+    }
+    // (logs crossed under it, and the flames)
+    for k in 0..3 {
+        let a = k as f32 / 3.0 * TAU + 0.4;
+        mb.add_solid(&cuboid(1.4, 0.16, 0.16), Transform::from_xyz(0.0, 0.08, 0.0).with_rotation(Quat::from_rotation_y(a)), wood);
+    }
+    for k in 0..5 {
+        let a = k as f32 / 5.0 * TAU;
+        let d = Vec2::from_angle(a) * 0.3;
+        let h = 0.45 + (k % 2) as f32 * 0.2;
+        mb.add_solid(&cone(0.18, h, 5), Transform::from_xyz(d.x, 0.15, d.y), LinearRgba::from(Color::srgb(1.0, 0.55 + (k % 2) as f32 * 0.2, 0.15)) * 1.8);
+    }
+    mb.build()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn dress_square(
+    mut commands: Commands,
+    game: Res<Game>,
+    mut dressed: ResMut<Dressed>,
+    server: Res<AssetServer>,
+    terrain: Res<Terrain>,
+    old: Query<Entity, With<FestThing>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mats: Option<Res<crate::farmview::FarmMats>>,
+    mut colliders: ResMut<crate::world::props::Colliders>,
+) {
     if !game.is_changed() {
         return;
     }
@@ -65,6 +108,8 @@ fn dress_square(mut commands: Commands, game: Res<Game>, mut dressed: ResMut<Dre
     for e in &old {
         commands.entity(e).despawn();
     }
+    // (the pot is solid while it stands)
+    colliders.transient.retain(|c| c.center != SQUARE + POT);
     let Some(f) = game.festival_today() else { return };
     for (path, off, yaw, scale) in things(f) {
         let p = SQUARE + off;
@@ -76,6 +121,14 @@ fn dress_square(mut commands: Commands, game: Res<Game>, mut dressed: ResMut<Dre
             DespawnOnExit(AppState::Playing),
         ));
     }
+    if f == Festival::Summer
+        && let Some(mats) = mats {
+            let p = SQUARE + POT;
+            let h = terrain.height(p.x, p.y);
+            colliders.transient.push(crate::world::props::Collider { center: p, radius: 1.6 });
+            commands.spawn((Mesh3d(meshes.add(soup_pot())), MeshMaterial3d(mats.plain.clone()), Transform::from_xyz(p.x, h - 0.05, p.y), FestThing, DespawnOnExit(AppState::Playing)));
+            commands.spawn((PointLight { color: Color::srgb(1.0, 0.6, 0.25), intensity: 120_000.0, range: 6.0, ..default() }, Transform::from_xyz(p.x, h + 0.6, p.y), FestThing, DespawnOnExit(AppState::Playing)));
+        }
     // warm lights over the square (they show at dusk)
     let col = if f == Festival::Lights { Color::srgb(1.0, 0.75, 0.45) } else { Color::srgb(1.0, 0.85, 0.6) };
     for i in 0..6 {

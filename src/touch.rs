@@ -264,8 +264,8 @@ pub fn touch_input(
     for t in touches.iter_just_released() {
         if let Some(Role::Tap { start, t: dur, dragging, .. }) = st.roles.remove(&t.id()) {
             // (a slow frame, as when a menu is built anew, must not turn a tap into a long press)
-            if !dragging && start.distance(t.position()) < 26.0 && dur < 1.5 {
-                if let Some((_, tap)) = hit(&tappables, t.position() * sf) {
+            if !dragging && start.distance(t.position()) < 26.0 && dur < 1.5
+                && let Some((_, tap)) = hit(&tappables, t.position() * sf) {
                     match tap {
                         Tappable::Press(b) => {
                             controls.force(b);
@@ -287,7 +287,6 @@ pub fn touch_input(
                         }
                     }
                 }
-            }
         }
     }
     for t in touches.iter_just_canceled() {

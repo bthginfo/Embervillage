@@ -265,12 +265,11 @@ fn move_player_with_house(mut events: MessageReader<GameEvent>, game: Res<Game>,
     tf.rotation = Quat::from_rotation_y(face.x.atan2(face.y));
     mv.facing = face;
     mv.vel = Vec2::ZERO;
-    if inside {
-        if let Ok(mut c) = cam.single_mut() {
+    if inside
+        && let Ok(mut c) = cam.single_mut() {
             c.yaw = 0.0;
             c.pitch = c.pitch.max(0.62);
         }
-    }
 }
 
 /// Where one stands on waking: beside the bed (or, if the game says outside, before the house).
@@ -342,6 +341,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(clippy::assertions_on_constants)]
     fn the_room_is_apart_from_the_mine_and_the_island() {
         let far = ORIGIN + Vec2::new(20.0, 16.0);
         assert!(ORIGIN.x > crate::world::layout::WORLD_HALF + 100.0);

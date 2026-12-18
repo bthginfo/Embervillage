@@ -62,16 +62,26 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
     - Die Mine ist heller.
   - Namensschilder stehen über den Köpfen. Der Ortsname hinterlässt beim Ausblenden keinen dunklen Schatten mehr.
 
+- **v3.0** Fehlerfrei spielbar
+  - Spielstände gehen nicht mehr verloren: Vor jedem Speichern bleibt eine Sicherung liegen, und das Spiel lädt sie, wenn der Hauptstand kaputt ist. Ein Platz, der sich gar nicht laden lässt, steht auf dem Titel als Fehler (A zeigt ihn, X löscht) und wird nie von einem neuen Hof überschrieben.
+  - Auf dem Handy tut ein einzelner Tipp nichts Endgültiges mehr: Kaufen, Verkaufen, Herstellen, Kochen und Talente brauchen einen zweiten Tipp auf dieselbe Stelle.
+  - Kamera: Häuser im Dorf und der Brunnen auf dem Dorfplatz verdecken die Figur nicht mehr. Steht etwas im Weg, schaut die Kamera erst steiler von oben darüber und rückt nur heran, wenn das nicht reicht. Häuser haben eine Dachhöhe, die eigene Wand zählt nicht, und die Kamera bewegt sich weich statt zu springen.
+  - Umfallen um 2 Uhr in der Mine räumt die Mine richtig auf. Marta prüft ihre Öffnungszeit im Spielmodul und nennt sie.
+  - Hinweise stehen unter dem Banner statt dahinter. Küche, Förderkorb und Aushang bauen sich nur bei Eingaben neu auf (schont den Akku).
+  - Sommerfest mit Suppentopf (Eisenkessel, Feuer, Licht), durch den man nicht hindurchläuft.
+  - Jahres-Test: zwei Spieljahre mit drei Seeds, ganzer Tag bis spät nachts, Speichern und Laden jeden Abend und mittags, Bilanz der Gegenstände, Mine bis Ebene 30 und tiefer, alle Feste und Szenen.
+  - Bots prüfen sich selbst (`CHECK … ok/FAIL`), `tools/autotest.sh` bricht bei einem FAIL ab.
+  - Code ohne Clippy-Warnungen.
+
 ## Offen / bekannt
 
 - Tags `v*` lassen sich aus dieser Umgebung nicht pushen (nur der Arbeitszweig). APKs: Workflow „Android APK“ von Hand starten (Artefakte), oder Tag selbst setzen.
 - Startbildschirm-Symbole sind noch die von Emberwake.
-- Baumstämme und Dächer zwischen Kamera und Figur verdecken sie manchmal (die Kronen werden schon ausgeblendet).
-- Tierkauf und Stallbau prüfen die Öffnungszeit nur in der Oberfläche (v3).
-- Beim Sommerfest steht ein Fass statt eines Suppentopfs.
+- Baumstämme zwischen Kamera und Figur verdecken sie manchmal (Kronen werden ausgeblendet, Häuser ziehen die Kamera heran).
+- Absagen der Läden klingen je nach Ort etwas anders (Zeiten stimmen).
 - Für einen Store fehlen: englische Texte, eigener Signierschlüssel als Secret, Datenschutzangaben.
 
 ## Tests
 
-- `cargo test`: 95 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge).
+- `cargo test`: 101 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit).
 - Bots `farm`, `village`, `mine`, `home`, `work`, `friends`, `fest`, `guard` mit Screenshots geprüft.

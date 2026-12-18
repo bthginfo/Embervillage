@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.0 (2026-12-18)
+
+- Spielstände gehen nicht mehr verloren: Sicherung vor jedem Speichern, ein kaputter Platz wird als Fehler gezeigt und nie überschrieben
+- Auf dem Handy braucht Kaufen, Verkaufen, Herstellen, Kochen und die Talentwahl einen zweiten Tipp auf dieselbe Stelle
+- Kamera: Häuser und der Brunnen verdecken die Figur nicht mehr, die Kamera schaut erst von oben über das Dach und bewegt sich weich
+- Sommerfest mit Suppentopf und Feuer statt Fass
+- Hinweise stehen unter dem Banner statt dahinter
+- Umfallen um 2 Uhr in der Mine räumt die Mine richtig auf
+- Martas Tierhof prüft die Öffnungszeit selbst und nennt sie
+- Küche, Förderkorb und Aushang bauen sich nur bei Eingaben neu auf (schont den Akku)
+- Jahres-Test über zwei Spieljahre mit Speichern, Laden und Bilanz der Gegenstände
+- Bots prüfen sich selbst und melden Fehler
+
 ## 2.0.0 (2026-12-18)
 
 - Vier Feste im Jahr auf dem geschmückten Dorfplatz: Frühlingsmarkt, Sommerfest mit Oles Suppentopf, Erntefest mit Preisen, Lichterfest mit Wichteln

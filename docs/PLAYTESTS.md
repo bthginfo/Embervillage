@@ -2,6 +2,54 @@
 
 Jede Stufe wird von fünf synthetischen Testern geprüft (Game Tester, Game Dev, Publisher, Quest Dev, Pro Gamer), jeweils mit den Bot-Screenshots, dem Bot-Protokoll, dem Spielstand und dem Code. Ihre Befunde und was daraus wurde.
 
+## v3.0 – Runde auf dem Papier (2026-12-18)
+
+Grundlage: der 2.0-Stand, die v3-Arbeit im Code (Jahres-Test, Clippy-Aufräumen, Martas Öffnungszeiten) und die Bot-Bilder aus 2.0. Ziel dieser Runde: Was hält „ohne Fehler spielbar“ noch auf?
+
+### Spieletester
+- **Ein Spielstand, der nicht lädt, wird still überschrieben.** Der Titel zeigt den Platz als leer, ein Tipp legt einen neuen Hof an.
+- Wenn die Kiste der Bergleute aufgeht, liegen Hinweise und Banner übereinander.
+- Am Tierhof nennt die Absage keine Öffnungszeit, der Kistentext vergisst den Münzstapel.
+
+### Spieleentwickler
+- **Die neue Kamera springt an Hauswänden auf 3 m heran**, weil der Held selbst im „Haus-Zylinder“ steht. Der Zylinder hat außerdem kein Dach: Weit herausgezoomt rückt die Kamera über den Dächern herein.
+- Der Jahres-Test kommt nie über den Vormittag hinaus. Läden, Abend und das Umfallen um 2 Uhr prüft er also nicht.
+- Wer um 2 Uhr in der Mine umfällt, behält Reste der Mine im Spielstand.
+- Der Jahres-Test prüft nicht, ob Gegenstände verloren gehen.
+- Fehlgeschlagene Bot-Prüfungen sieht niemand. Küche, Förderkorb und Aushang bauen sich in jedem Bild neu.
+- Der Suppentopf hat keinen Kollider.
+
+### Publisher
+- Für „ohne Fehler spielbar“ zählen am meisten: kein Spielstand darf verloren gehen, ein Tipp darf nichts Endgültiges tun, und die Kamera darf im Dorf nicht springen.
+
+### Quest-Designer
+- Absagen klingen je nach Laden anders. Die Suppensätze am Sommerfest sind uneinheitlich.
+
+### Profi-Spieler
+- **Auf dem Handy verkauft ein einziger Tipp den ganzen Stapel.** Ebenso wählt ein Tipp sofort ein Talent für immer, und Werkbank und Küche stellen Rezept 1 sofort her.
+- Der Kampf ist weiter fair. Neue Ausnutzer gibt es nicht.
+
+### Was daraus wurde (v3.0)
+
+- **Spielstände:**
+  - Vor jedem Speichern bleibt der alte Stand als Sicherung liegen. Lädt der Hauptstand nicht, lädt das Spiel die Sicherung.
+  - Lässt sich beides nicht laden, zeigt der Titel den Platz als „Spielstand lässt sich nicht laden“. A zeigt den Fehler, X löscht. Ein neuer Hof legt sich dort nie mehr darüber.
+- **Tippen:** In Laden, Werkbank, Küche und bei Talenten zeigt der erste Tipp nur, was es ist. Erst ein zweiter Tipp auf dieselbe Stelle (innerhalb von 4 Sekunden) kauft, verkauft, stellt her oder wählt.
+- **Kamera:**
+  - Häuser haben jetzt eine Dachhöhe. Die Wand, an der der Held selbst steht, zählt nicht.
+  - Die Kamera fährt weich heran (statt zu springen) und nach Ortswechseln neu an.
+  - Erst der Bot-Lauf zeigte: Beim Reden auf dem Dorfplatz verdeckte das Brunnendach die Figuren. Der Brunnen war als einziges Gebäude nicht eingetragen. Jetzt zählt auch er. Beim nächsten Lauf kam die Kamera dafür so nah, dass der Kopf der eigenen Figur das Gegenüber verdeckte. Deshalb schaut die Kamera jetzt zuerst steiler über das Dach und rückt nur heran, wenn das nicht reicht. Tests prüfen beides.
+- **Spielmodul:**
+  - Umfallen um 2 Uhr in der Mine räumt die Mine ganz auf.
+  - Marta prüft ihre Öffnungszeit selbst und nennt sie in der Absage.
+- **Jahres-Test:** zwei Spieljahre mit drei Seeds über den ganzen Tag (bis spät in die Nacht). Er speichert und lädt jeden Abend und mittags. Er prüft die Bilanz der Gegenstände bei jedem Tauschen, Einlagern und Versenden. Er geht bis Ebene 30 und tiefer in die Mine.
+- **Oberfläche:**
+  - Hinweise stehen jetzt unter dem Banner statt dahinter.
+  - Küche, Förderkorb und Aushang bauen sich nur noch bei Eingaben neu auf.
+- **Bots:** Sie schreiben Prüfungen („CHECK … ok/FAIL“), und das Testskript bricht bei einem FAIL ab. Die Szenen-Prüfung verlangt, dass die Szene zu Ende und das Fenster zu ist.
+- **Sommerfest:** Ein Suppentopf mit Feuer ersetzt das Fass. Man läuft nicht mehr durch ihn hindurch.
+- **Verschoben:** einheitliche Absagen aller Läden (es klingt nur anders, die Zeiten stimmen). Englische Texte und Store-Vorbereitung kommen nur auf Anweisung.
+
 ## v2.0 – Runde auf dem Papier (2026-12-18)
 
 Grundlage: der 2.0-Arbeitsstand im Code und die Bot-Bilder `fest` (g01–g08). Den Fehler mit dem Glutwächter hat erst diese Runde gefunden: Die Spiel-Tests waren grün, aber das echte Spiel zeigte ihn nicht.

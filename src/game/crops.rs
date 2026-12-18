@@ -138,7 +138,7 @@ mod tests {
         for c in CropId::ALL {
             let d = c.def();
             assert_eq!(d.stages.len(), 4, "{c:?}");
-            assert!(d.days() <= super::super::DAYS_PER_SEASON * d.seasons.len() as u32 - 1, "{c:?} cannot ripen in time");
+            assert!(d.days() < super::super::DAYS_PER_SEASON * d.seasons.len() as u32, "{c:?} cannot ripen in time");
             assert_eq!(d.seed.crop(), Some(c));
         }
     }

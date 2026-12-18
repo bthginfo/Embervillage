@@ -2,6 +2,15 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v3.0 – fehlerfrei spielbar
+
+1. Handy: Im Laden einen Platz antippen. Erst steht nur da, was er bringt. Ein zweiter Tipp auf denselben Platz verkauft. Das Gleiche gilt beim Kaufen, an der Werkbank, in der Küche und bei Talenten.
+2. Im Dorf nah an einer Hauswand entlanglaufen und die Kamera drehen: Ist ein Haus oder der Brunnen im Weg, schaut sie weich von oben darüber und springt nicht mehr. Weit herausgezoomt über den Dächern bleibt sie draußen.
+3. Sommerfest (20. Sommer): Auf dem Platz steht jetzt ein Suppentopf mit Feuer.
+4. Bei der Kiste der Bergleute (Ebene 50) stehen die Hinweise unter dem Banner und sind lesbar.
+5. Martas Tierhof außerhalb von 8–16 Uhr: Die Absage nennt die Öffnungszeit.
+6. Wenn ein Spielstand einmal kaputt sein sollte: Das Spiel lädt die Sicherung. Geht auch das nicht, zeigt der Titel den Platz als Fehler. Mit X lässt er sich löschen, überschrieben wird er nie.
+
 ## v2.0 – Feste, Herzensszenen, Glutwächter
 
 1. Im Menü unter „Aufgaben“ steht das nächste Fest. Am Festtag kommt morgens ein Banner, und alle sind von 9 bis 22 Uhr auf dem geschmückten Dorfplatz.

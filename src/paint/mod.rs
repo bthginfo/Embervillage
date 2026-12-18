@@ -631,14 +631,12 @@ fn update_paint_dyn(
     let _ = real.delta_secs();
     // (written only when it has changed: standing still in an untouched meadow, nothing is sent at all)
     let bytes = dyn_bytes(&pd);
-    if *last != bytes {
-        if let Some(t) = tex {
-            if let Some(mut img) = images.get_mut(&t.0) {
+    if *last != bytes
+        && let Some(t) = tex
+            && let Some(mut img) = images.get_mut(&t.0) {
                 img.data = Some(bytes.clone());
                 *last = bytes;
             }
-        }
-    }
 }
 
 // ------------------------------------------------------------------------------------------------ conversion
@@ -679,11 +677,10 @@ fn convert_materials(
     let Some(mut ia) = ia else { return };
     // (those still waiting for their mesh to be inked)
     for (e, kind) in std::mem::take(&mut cache.ink_pending) {
-        if let Ok((m, skin)) = shapes.get(e) {
-            if !ink::ink(&mut commands, e, m, skin, kind, &mut meshes, &mut ia) {
+        if let Ok((m, skin)) = shapes.get(e)
+            && !ink::ink(&mut commands, e, m, skin, kind, &mut meshes, &mut ia) {
                 cache.ink_pending.push((e, kind));
             }
-        }
     }
     let mut todo: Vec<Entity> = std::mem::take(&mut cache.pending);
     todo.extend(changed.iter());
@@ -722,11 +719,10 @@ fn convert_materials(
         // and its ink line, if it is solid (not at the lowest quality: it draws each thing twice)
         if matches!(m.alpha_mode, AlphaMode::Opaque | AlphaMode::Mask(_)) && settings.quality != Quality::Low {
             let kind = if building { ink::InkKind::Building } else { ink::InkKind::Figure };
-            if let Ok((mesh, skin)) = shapes.get(e) {
-                if !ink::ink(&mut commands, e, mesh, skin, kind, &mut meshes, &mut ia) {
+            if let Ok((mesh, skin)) = shapes.get(e)
+                && !ink::ink(&mut commands, e, mesh, skin, kind, &mut meshes, &mut ia) {
                     cache.ink_pending.push((e, kind));
                 }
-            }
         }
     }
 }

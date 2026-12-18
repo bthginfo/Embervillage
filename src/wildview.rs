@@ -224,13 +224,11 @@ pub fn wild_ahead(shown: &WildShown, pos: Vec2, facing: Vec2) -> Option<WildSpot
 /// A struck log or rock wobbles.
 fn wobble_wild(mut commands: Commands, mut events: MessageReader<GameEvent>, shown: Res<WildShown>, q: Query<&Transform>) {
     for GameEvent(e) in events.read() {
-        if let crate::game::Ev::WildHit { spot, broken: false } = e {
-            if let Some((_, ent, _)) = shown.spots.get(spot) {
-                if let Ok(tf) = q.get(*ent) {
+        if let crate::game::Ev::WildHit { spot, broken: false } = e
+            && let Some((_, ent, _)) = shown.spots.get(spot)
+                && let Ok(tf) = q.get(*ent) {
                     commands.entity(*ent).insert(crate::farmview::Wobble { t: 0.0, base: tf.rotation });
                 }
-            }
-        }
     }
 }
 

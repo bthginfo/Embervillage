@@ -270,12 +270,11 @@ impl Game {
         if self.quests.story_ready {
             return;
         }
-        if let (Some((a, b)), Some(s)) = (self.story_progress(), STORY.get(self.quests.story)) {
-            if a >= b {
+        if let (Some((a, b)), Some(s)) = (self.story_progress(), STORY.get(self.quests.story))
+            && a >= b {
                 self.quests.story_ready = true;
                 ev.push(Ev::QuestReady(s.title, s.giver));
             }
-        }
     }
 
     /// Hand in what can be handed in to this villager: the story step, then accepted requests.
@@ -345,6 +344,11 @@ impl Game {
 /// (for the tests and the journal: a forage item is anything of the forage kind)
 pub fn is_forage(it: Item) -> bool {
     it.cat() == Cat::Forage
+}
+
+/// What a villager says when something is handed in (the mayor stays formal).
+fn thanks(n: Npc) -> String {
+    if n == Npc::Albrecht { "Vielen Dank! Genau das habe ich gebraucht." } else { "Danke dir! Genau das habe ich gebraucht." }.to_string()
 }
 
 #[cfg(test)]
@@ -420,9 +424,4 @@ mod tests {
             }
         }
     }
-}
-
-/// What a villager says when something is handed in (the mayor stays formal).
-fn thanks(n: Npc) -> String {
-    if n == Npc::Albrecht { "Vielen Dank! Genau das habe ich gebraucht." } else { "Danke dir! Genau das habe ich gebraucht." }.to_string()
 }

@@ -64,12 +64,11 @@ fn enter_title(mut commands: Commands) {
 
 fn title_input(mut controls: ResMut<Controls>, mut ts: ResMut<TitleState>, mut commands: Commands, mut next: ResMut<NextState<AppState>>, mut exit: MessageWriter<AppExit>, mut create: ResMut<CreateState>) {
     if let Some(slot) = ts.confirm_delete {
-        if let Some(n) = controls.take_nav() {
-            if matches!(n, Nav::Left | Nav::Right | Nav::Up | Nav::Down) {
+        if let Some(n) = controls.take_nav()
+            && matches!(n, Nav::Left | Nav::Right | Nav::Up | Nav::Down) {
                 ts.del_choice = 1 - ts.del_choice;
                 ts.dirty = true;
             }
-        }
         if controls.back() {
             ts.confirm_delete = None;
             ts.dirty = true;
@@ -193,7 +192,11 @@ fn draw_title(mut commands: Commands, mut ts: ResMut<TitleState>, ga: Res<GameAs
                         r.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(2), ..default() }).with_children(|c| match &ts.slots[i] {
                             Some(m) => {
                                 c.spawn(text(&ga, format!("{} – {}", m.farm, m.name), FontKind::Bold, 20.0, CREAM));
-                                c.spawn(text(&ga, format!("{} · {}", m.date, super::money(m.money)), FontKind::Ui, 15.0, CREAM_DIM));
+                                if m.broken {
+                                    c.spawn(text(&ga, "A: Fehler zeigen · X: löschen".to_string(), FontKind::Ui, 15.0, CREAM_DIM));
+                                } else {
+                                    c.spawn(text(&ga, format!("{} · {}", m.date, super::money(m.money)), FontKind::Ui, 15.0, CREAM_DIM));
+                                }
                             }
                             None => {
                                 c.spawn(text(&ga, "Neuer Hof", FontKind::Bold, 20.0, LEAF));

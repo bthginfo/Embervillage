@@ -192,11 +192,10 @@ fn show(
     } else {
         for (_, kids) in &texts {
             for k in kids.iter() {
-                if let Ok(mut w) = words.get_mut(k) {
-                    if w.0 != word {
+                if let Ok(mut w) = words.get_mut(k)
+                    && w.0 != word {
                         w.0 = word.to_string();
                     }
-                }
             }
         }
     }

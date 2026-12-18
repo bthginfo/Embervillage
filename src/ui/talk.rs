@@ -34,7 +34,7 @@ enum Opt {
 const CHEST: usize = crate::game::machines::CHEST_SLOTS;
 
 #[derive(Resource, Default)]
-struct TalkState {
+pub(crate) struct TalkState {
     line: String,
     choice: usize,
     /// the shop's tab (0 buy, 1 sell) and cursors
@@ -44,8 +44,10 @@ struct TalkState {
     board: usize,
     /// an accepted request the player wants to give back: one more press does it
     give_up: Option<u32>,
+    /// the last tap in the shop (tab, place, when): a second tap on the same place acts
+    tapped: Option<(usize, usize, f32)>,
     /// the rest of a heart scene, line by line
-    scene: std::collections::VecDeque<String>,
+    pub(crate) scene: std::collections::VecDeque<String>,
     service: usize,
     lift: usize,
     dirty: bool,
@@ -228,16 +230,14 @@ fn options(game: &Game, n: Npc, scene: bool) -> Vec<(Opt, String)> {
     }
     // (next to taking part in a festival, no gift: the thing in the hand is meant for the festival)
     let festival = !v.is_empty();
-    if let Some(st) = game.in_hand().filter(|_| !festival) {
-        if !st.item.is_tool() && (st.item.sellable() || st.item == crate::game::items::Item::Hay) {
+    if let Some(st) = game.in_hand().filter(|_| !festival)
+        && !st.item.is_tool() && (st.item.sellable() || st.item == crate::game::items::Item::Hay) {
             v.push((Opt::Gift, format!("Schenken: {}", st.item.name())));
         }
-    }
-    if let Some(s) = ShopId::of(n) {
-        if game.shop_open(s) {
+    if let Some(s) = ShopId::of(n)
+        && game.shop_open(s) {
             v.push((Opt::Shop(s), format!("{} ansehen", s.name())));
         }
-    }
     if STORY.get(game.quests.story).is_some_and(|s| s.giver == n) && !game.quests.story_ready {
         v.push((Opt::Story, "Gibt es etwas zu tun?".to_string()));
     }
@@ -290,7 +290,12 @@ fn talk_input(
     mut next: ResMut<NextState<PlayState>>,
     mut open: ResMut<OpenPanel>,
     game: Res<Game>,
+    time: Res<Time<Real>>,
 ) {
+    let now = time.elapsed_secs();
+    if game.is_changed() {
+        ts.dirty = true;
+    }
     for GameEvent(e) in events.read() {
         match e {
             Ev::Said(_, l) => {
@@ -402,7 +407,11 @@ fn talk_input(
                 return;
             }
             if n > 0 {
-                match controls.take_nav() {
+                let nav = controls.take_nav();
+                if nav.is_some() {
+                    ts.dirty = true;
+                }
+                match nav {
                     Some(Nav::Up | Nav::Left) => {
                         ts.board = (ts.board + n - 1) % n;
                         ts.give_up = None;
@@ -414,9 +423,9 @@ fn talk_input(
                     None => {}
                 }
                 ts.board = ts.board.min(n - 1);
-                ts.dirty = true;
                 if controls.confirm() {
                     let r = game.quests.board[ts.board];
+                    ts.dirty = true;
                     if !r.accepted {
                         cmds.write(PlayerCommand(Cmd::Accept(r.id)));
                     } else if ts.give_up == Some(r.id) {
@@ -440,15 +449,20 @@ fn talk_input(
                         ts.dirty = true;
                     }
                     TapScope::Shop => {
+                        // (a tap marks; a second tap on the same place soon after buys or sells: never one tap on what
+                        // happens to be marked)
+                        let tab = ts.tab;
+                        let again = ts.tapped.is_some_and(|(a, i, at)| a == tab && i == t.index && now - at < 4.0);
+                        if again || t.confirm {
+                            controls.force(Btn::A);
+                        }
                         let cur = match ts.tab {
                             0 => &mut ts.buy,
                             1 => &mut ts.sell,
                             _ => &mut ts.service,
                         };
-                        if *cur == t.index || t.confirm {
-                            controls.force(Btn::A);
-                        }
                         *cur = t.index;
+                        ts.tapped = Some((tab, t.index, now));
                         ts.dirty = true;
                     }
                     _ => {}
@@ -559,6 +573,10 @@ fn talk_input(
         OpenPanel::Cook => {
             let list = cook_list(&game);
             let n = list.len();
+            if n == 0 {
+                close(&mut open, &mut next);
+                return;
+            }
             for t in taps.read() {
                 if t.scope == TapScope::Dialogue {
                     if ts.lift == t.index {
@@ -572,7 +590,12 @@ fn talk_input(
                 close(&mut open, &mut next);
                 return;
             }
-            match controls.take_nav() {
+            let nav = controls.take_nav();
+            // (drawn anew only when something changed: no rebuilding every frame)
+            if nav.is_some() || controls.pressed(Btn::A) {
+                ts.dirty = true;
+            }
+            match nav {
                 Some(Nav::Up | Nav::Left) => ts.lift = (ts.lift + n - 1) % n,
                 Some(Nav::Down | Nav::Right) => ts.lift = (ts.lift + 1) % n,
                 None => {}
@@ -581,7 +604,6 @@ fn talk_input(
             if controls.confirm() {
                 cmds.write(PlayerCommand(list[ts.lift].cmd));
             }
-            ts.dirty = true;
         }
         OpenPanel::Lift => {
             let floors = game.mine.lift_floors();
@@ -596,7 +618,12 @@ fn talk_input(
                 close(&mut open, &mut next);
                 return;
             }
-            match controls.take_nav() {
+            let nav = controls.take_nav();
+            // (drawn anew only when something changed: no rebuilding every frame)
+            if nav.is_some() || controls.pressed(Btn::A) {
+                ts.dirty = true;
+            }
+            match nav {
                 Some(Nav::Up | Nav::Left) => ts.lift = (ts.lift + n - 1) % n,
                 Some(Nav::Down | Nav::Right) => ts.lift = (ts.lift + 1) % n,
                 None => {}
@@ -607,9 +634,7 @@ fn talk_input(
                     cmds.write(PlayerCommand(Cmd::EnterMine(f)));
                 }
                 close(&mut open, &mut next);
-                return;
             }
-            ts.dirty = true;
         }
         _ => {
             taps.clear();

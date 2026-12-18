@@ -109,10 +109,8 @@ mod tests {
         let (_, all) = g.book_progress();
         let money = g.money;
         // a tenth of the book
-        let mut slot = 0;
-        for i in pages().into_iter().take((all as usize).div_ceil(10)) {
+        for (slot, i) in pages().into_iter().take((all as usize).div_ceil(10)).enumerate() {
             g.inv.slots[29 - slot % 20] = Some(crate::game::items::Stack::new(i, 1));
-            slot += 1;
             let _ = g.apply(Cmd::Select(0));
         }
         assert!(g.money >= money + 500);

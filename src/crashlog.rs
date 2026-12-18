@@ -202,11 +202,10 @@ pub fn track_run(
     }
     // (the watchdog sees the frames go by, and what state they are in)
     HEARTBEAT.store((secs * 1000.0) as u64 + 1, Ordering::SeqCst);
-    if let Ok(mut p) = PHASE.lock() {
-        if *p != phase {
+    if let Ok(mut p) = PHASE.lock()
+        && *p != phase {
             *p = phase.clone();
         }
-    }
     if phase != last.1 || secs - last.0 >= 2.0 {
         write_run(&phase, secs);
         *last = (secs, phase);

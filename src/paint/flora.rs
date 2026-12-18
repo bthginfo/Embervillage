@@ -253,11 +253,10 @@ fn clump(d: &mut Dabs, rng: &mut Rng, c0: Vec3, r: f32, pal: &Pal, mid: Vec3, de
         // (its own green: lighter the more it faces the sky and the sun, with a little chance in it)
         let tone = 0.2 + 0.5 * (nrm.dot(sun) * 0.5 + 0.5) + 0.22 * (nrm.y * 0.5 + 0.5) + 0.2 * (rng.f() - 0.5) + if edge { 0.05 } else { 0.0 };
         let mut col = ramp(pal, tone);
-        if let Some(g) = pal.gold {
-            if tone > 0.7 && rng.f() < 0.12 {
+        if let Some(g) = pal.gold
+            && tone > 0.7 && rng.f() < 0.12 {
                 col = col.lerp(g, 0.5);
             }
-        }
         let j = 1.0 + (rng.f() - 0.5) * 0.08;
         col = Vec3::new(col.x * (j + (rng.f() - 0.5) * 0.04), col.y * j, col.z * (j + (rng.f() - 0.5) * 0.04));
         let w = det.leaf * (0.75 + 0.6 * rng.f()) * if edge { 0.8 } else { 1.0 };
@@ -361,7 +360,6 @@ pub struct Grown {
     pub height: f32,
 }
 
-const BARK: u32 = 0x8f5a3c;
 const PINE_BARK: u32 = 0x6a4030;
 
 /// A round tree: a trunk that forks, boughs out to its crown, and the crown a dome of boughs of leaves. (Its shape

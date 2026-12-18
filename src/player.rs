@@ -222,7 +222,36 @@ fn move_player(
     anim.speed = if mv.vel.length() > 0.2 { moved.min(mv.vel.length()) } else { 0.0 };
 }
 
-fn follow_camera(time: Res<Time<Real>>, controls: Res<Controls>, crowns: Option<Res<Crowns>>, terrain: Res<Terrain>, player: Query<&Transform, (With<Player>, Without<GameCamera>)>, mut cam: Query<(&mut Transform, &mut GameCamera)>, play: Option<Res<State<PlayState>>>) {
+/// From the hero towards the camera.
+fn view_dir(yaw: f32, pitch: f32) -> Vec3 {
+    Vec3::new(yaw.sin() * pitch.cos(), pitch.sin(), yaw.cos() * pitch.cos())
+}
+
+/// The pitch and distance at which nothing solid stands between the eye and the hero: with a house or the well in
+/// the way, first look down over its roof, more steeply; only where that is not enough, pull in before it, so a roof
+/// never hides them.
+pub(crate) fn clear_view(cr: &crate::world::props::Crowns, focus: Vec3, yaw: f32, pitch: f32, dist: f32) -> (f32, f32) {
+    if cr.first_block(focus, view_dir(yaw, pitch), dist).is_none() {
+        return (pitch, dist);
+    }
+    if let Some(p) = (1..=10).map(|i| pitch + i as f32 * 0.08).find(|&p| p <= 1.35 && cr.first_block(focus, view_dir(yaw, p), dist).is_none()) {
+        return (p, dist);
+    }
+    let at = cr.first_block(focus, view_dir(yaw, pitch), dist).unwrap_or(dist);
+    (pitch, (at - 0.6).max(3.0).min(dist))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn follow_camera(
+    time: Res<Time<Real>>,
+    controls: Res<Controls>,
+    crowns: Option<Res<Crowns>>,
+    terrain: Res<Terrain>,
+    player: Query<&Transform, (With<Player>, Without<GameCamera>)>,
+    mut cam: Query<(&mut Transform, &mut GameCamera)>,
+    play: Option<Res<State<PlayState>>>,
+    mut pulled: Local<(Option<f32>, Vec3, Option<f32>)>,
+) {
     let dt = time.delta_secs().min(0.05);
     let Ok(ptf) = player.single() else { return };
     let Ok((mut tf, mut c)) = cam.single_mut() else { return };
@@ -242,17 +271,34 @@ fn follow_camera(time: Res<Time<Real>>, controls: Res<Controls>, crowns: Option<
     c.focus = c.focus.lerp(target, (dt * 9.0).min(1.0));
     // (below the earth and indoors: steeper and nearer, to look over the walls)
     let closed = c.focus.x > UNDER_X - 400.0;
-    let pitch = if closed { c.pitch.max(1.0) } else { c.pitch };
-    let dir = Vec3::new(c.yaw.sin() * pitch.cos(), pitch.sin(), c.yaw.cos() * pitch.cos());
+    let mut pitch = if closed { c.pitch.max(1.0) } else { c.pitch };
     let mut d = if closed { c.dist.min(13.0) } else { c.dist };
-    let mut eye = c.focus + dir * d;
-    // (pulled in before a house's wall, and kept above the ground)
-    if let Some(cr) = &crowns {
-        while d > 3.0 && cr.hit(eye) {
-            d -= 0.5;
-            eye = c.focus + dir * d;
-        }
+    if let Some(cr) = crowns.as_ref() {
+        (pitch, d) = clear_view(cr, c.focus, c.yaw, pitch, d);
     }
+    // (in quickly, out again slowly, so it does not jump back and forth at a roof's edge; afresh after a jump of
+    // the hero, into the mine, a house, or the morning)
+    if target.distance(pulled.1) > 4.0 {
+        pulled.0 = None;
+        pulled.2 = None;
+    }
+    pulled.1 = target;
+    let pitch = match pulled.2 {
+        Some(p) if p < pitch => (p + dt * 3.0).min(pitch),
+        Some(p) => (p - dt * 1.5).max(pitch),
+        None => pitch,
+    };
+    pulled.2 = Some(pitch);
+    let dir = view_dir(c.yaw, pitch);
+    let eff = match pulled.0 {
+        Some(p) if p < d => (p + dt * 6.0).min(d),
+        Some(p) => (p - dt * 30.0).max(d),
+        None => d,
+    };
+    pulled.0 = Some(eff);
+    let d = eff;
+    let mut eye = c.focus + dir * d;
+    // (kept above the ground)
     let g = terrain.height(eye.x, eye.z).max(WATER_Y);
     if eye.y < g + 1.2 {
         eye.y = g + 1.2;
@@ -322,6 +368,7 @@ pub fn near_thing(game: &Game, terrain: &Terrain, reach: &Reach, wild: &crate::w
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::field_reassign_with_default)]
 fn act(
     mut controls: ResMut<Controls>,
     terrain: Res<Terrain>,
@@ -464,11 +511,10 @@ fn act(
         if let Some(Near::House(H::Furniture(_) | H::Bed(_))) = near {
             p.y = Some("Drehen".into());
         }
-        if let Some(Near::House(H::Bed(_))) = near {
-            if game.home.beds() > 1 {
+        if let Some(Near::House(H::Bed(_))) = near
+            && game.home.beds() > 1 {
                 p.x = Some("Aufheben".into());
             }
-        }
     }
     // (food: one button is enough)
     if p.x.is_some() && p.x == p.y {
@@ -714,5 +760,33 @@ impl Plugin for PlayerPlugin {
             .init_resource::<Reach>()
             .add_systems(OnEnter(AppState::Playing), spawn_player)
             .add_systems(Update, (move_player.run_if(in_world), act.run_if(in_world), react, place_cursor, follow_camera, track_zone).chain().in_set(PlayerSet).run_if(in_state(AppState::Playing)));
+    }
+}
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+    use crate::world::props::Crowns;
+
+    /// Next to the well, looking across it, the camera looks down over its roof and keeps its distance; next to a
+    /// tall house it may also come nearer; in the open nothing changes. The line is clear in every case.
+    #[test]
+    fn the_camera_looks_over_a_roof_before_it_comes_nearer() {
+        let mut well = Crowns::default();
+        well.add_house(Vec2::ZERO, 1.96, -2.0, 3.3);
+        let focus = Vec3::new(0.0, 1.1, -1.8);
+        // (yaw 0 looks from +z: the camera stands across the well)
+        let (p, d) = clear_view(&well, focus, 0.0, 0.7, 13.0);
+        assert!(p > 0.7 && p <= 1.35 && d == 13.0, "pitch {p}, dist {d}");
+        assert!(well.first_block(focus, view_dir(0.0, p), d).is_none());
+        // (looking away from it: unchanged)
+        assert_eq!(clear_view(&well, focus, std::f32::consts::PI, 0.7, 13.0), (0.7, 13.0));
+        // (a tall house right behind the hero: steeper and, where needed, nearer, but never inside it)
+        let mut house = Crowns::default();
+        house.add_house(Vec2::ZERO, 6.0, -2.0, 30.0);
+        let focus = Vec3::new(0.0, 1.1, -7.0);
+        let (p, d) = clear_view(&house, focus, 0.0, 0.7, 20.0);
+        assert!(d < 20.0 || p > 0.7);
+        assert!(house.first_block(focus, view_dir(0.0, p), d).is_none() || d == 3.0, "pitch {p}, dist {d}");
     }
 }

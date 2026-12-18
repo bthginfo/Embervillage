@@ -47,6 +47,12 @@ impl Perlin {
     }
 }
 
+impl Default for Perlin {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// A sphere seen from inside (it follows the eye).
 pub fn sky_mesh() -> Mesh {
     Sphere::new(1.0).mesh().uv(48, 24)

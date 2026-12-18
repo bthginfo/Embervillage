@@ -221,26 +221,23 @@ fn on_scene_ready(
             if OPTIONAL_PARTS.contains(&n) && !look.show.contains(&n) {
                 commands.entity(d).insert(Visibility::Hidden);
             }
-            if n == "handslot.r" {
-                if let Ok(mut h) = held.get_mut(root) {
+            if n == "handslot.r"
+                && let Ok(mut h) = held.get_mut(root) {
                     h.slot = Some(d);
                     h.shown = None;
                 }
-            }
         }
-        if players.get(d).is_ok() {
-            if let Some(m) = model {
-                if let Some(anims) = ga.anims.get(&m) {
+        if players.get(d).is_ok()
+            && let Some(m) = model
+                && let Some(anims) = ga.anims.get(&m) {
                     commands.entity(d).insert((AnimationGraphHandle(anims.graph.clone()), AnimationTransitions::new()));
                     if let Ok(mut a) = animators.get_mut(root) {
                         a.player = Some(d);
                         a.current = None;
                     }
                 }
-            }
-        }
-        if let Some(t) = look.tint {
-            if let Ok(mm) = mesh_mats.get(d) {
+        if let Some(t) = look.tint
+            && let Ok(mm) = mesh_mats.get(d) {
                 let s = t.to_srgba();
                 let key = ((s.red * 255.0) as u64) << 16 | ((s.green * 255.0) as u64) << 8 | (s.blue * 255.0) as u64;
                 let id = mm.0.id();
@@ -263,7 +260,6 @@ fn on_scene_ready(
                 };
                 commands.entity(d).insert(MeshMaterial3d(handle));
             }
-        }
     }
 }
 
@@ -309,8 +305,8 @@ fn drive_gltf_anims(time: Res<Time>, ga: Res<GameAssets>, mut q: Query<(&mut Glt
         };
         let (a, oneshot) = want;
         if an.current == Some(a) && !oneshot {
-            if let Some(idx) = anims.nodes.get(&a) {
-                if let Some(active) = player.animation_mut(*idx) {
+            if let Some(idx) = anims.nodes.get(&a)
+                && let Some(active) = player.animation_mut(*idx) {
                     let s = match a {
                         Anim::Walk => (ctl.speed / 2.4).clamp(0.6, 1.7),
                         Anim::Run => (ctl.speed / 6.0).clamp(0.7, 1.5),
@@ -318,7 +314,6 @@ fn drive_gltf_anims(time: Res<Time>, ga: Res<GameAssets>, mut q: Query<(&mut Glt
                     };
                     active.set_speed(s);
                 }
-            }
             continue;
         }
         let Some(idx) = anims.nodes.get(&a).or_else(|| anims.nodes.get(&Anim::Idle)) else { continue };

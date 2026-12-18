@@ -133,7 +133,7 @@ fn pace(mut p: ResMut<Pacer>, mut strategy: ResMut<TimeUpdateStrategy>, mut cloc
     p.hist[hi] = raw;
     p.hi = (hi + 1) % H;
     p.hn = (p.hn + 1).min(H);
-    if p.hi % 30 == 0 {
+    if p.hi.is_multiple_of(30) {
         let found = make_out(&p.hist[..p.hn]);
         if found == p.period {
             p.candidate = None;

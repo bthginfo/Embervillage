@@ -311,7 +311,7 @@ mod tests {
         let f = Farm::new(1);
         assert!(f.objs.len() > 600, "only {} things on the farm", f.objs.len());
         assert!(f.objs.values().filter(|o| matches!(o, Obj::Tree(..))).count() > 40);
-        for (t, _) in &f.objs {
+        for t in f.objs.keys() {
             assert!(world_of(*t).distance(HOUSE_DOOR) > 5.0, "{t:?} is in the yard");
             assert!(!reserved(*t));
         }

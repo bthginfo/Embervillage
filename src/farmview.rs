@@ -415,13 +415,11 @@ fn sync_farm(
 
 fn wobble_struck(mut commands: Commands, mut events: MessageReader<GameEvent>, shown: Res<Shown>, q: Query<&Transform>) {
     for GameEvent(e) in events.read() {
-        if let crate::game::Ev::Hit { tile, broken: false } = e {
-            if let Some((ent, _)) = shown.objs.get(tile) {
-                if let Ok(tf) = q.get(*ent) {
+        if let crate::game::Ev::Hit { tile, broken: false } = e
+            && let Some((ent, _)) = shown.objs.get(tile)
+                && let Ok(tf) = q.get(*ent) {
                     commands.entity(*ent).insert(Wobble { t: 0.0, base: tf.rotation });
                 }
-            }
-        }
     }
 }
 

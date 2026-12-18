@@ -29,6 +29,8 @@ pub struct MenuState {
     pub talent: usize,
     /// the page marked in the collection book
     pub book: usize,
+    /// the last tap (tab, place, when): a second tap on the same place soon after acts
+    pub tapped: Option<(usize, usize, f32)>,
     pub dirty: bool,
 }
 
@@ -240,13 +242,12 @@ pub fn item_info(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, st:
                 let all = if st.count > 1 { format!("  ({} zusammen)", super::money(each as u64 * st.count as u64)) } else { String::new() };
                 c.spawn(text(ga, format!("Wert: {}{all}", super::money(each as u64)), FontKind::Ui, 14.0, Color::srgb(0.35, 0.25, 0.1)));
             }
-            if d.cat == Cat::Seed {
-                if let Some(c0) = st.item.crop() {
+            if d.cat == Cat::Seed
+                && let Some(c0) = st.item.crop() {
                     let cd = c0.def();
                     let seasons = cd.seasons.iter().map(|s| s.name()).collect::<Vec<_>>().join(", ");
                     c.spawn(text(ga, format!("Wächst in {} Tagen · {seasons}", cd.days()), FontKind::Ui, 14.0, Color::srgb(0.25, 0.45, 0.15)));
                 }
-            }
         });
 }
 
@@ -295,11 +296,17 @@ fn menu_input(
     game: Res<Game>,
     session: Res<Session>,
     mut toasts: MessageWriter<super::Toast>,
+    time: Res<Time<Real>>,
 ) {
     if *open != OpenPanel::Menu {
         return;
     }
+    let now = time.elapsed_secs();
     for t in taps.read() {
+        let again = ms.tapped.is_some_and(|(a, i, at)| a == ms.tab && i == t.index && now - at < 4.0);
+        if t.scope == TapScope::Menu {
+            ms.tapped = Some((ms.tab, t.index, now));
+        }
         match t.scope {
             TapScope::MenuTab => {
                 ms.tab = t.index.min(TABS.len() - 1);
@@ -317,14 +324,15 @@ fn menu_input(
                     ms.sys = t.index;
                     controls.force(Btn::A);
                 } else if ms.tab == T_CRAFT {
-                    if ms.craft == t.index {
+                    if again {
                         controls.force(Btn::A);
                     }
                     ms.craft = t.index;
                 } else if ms.tab == T_BOOK {
                     ms.book = t.index;
                 } else if ms.tab == T_SKILLS {
-                    if ms.talent == t.index {
+                    // (a talent is for good: a first tap only marks it, whatever was marked before)
+                    if again {
                         controls.force(Btn::A);
                     }
                     ms.talent = t.index.min(1);
@@ -423,12 +431,11 @@ fn menu_input(
                     ms.dirty = true;
                 }
                 let ch = crate::game::talents::Talent::choices(sk, l);
-                if controls.confirm() {
-                    if let Some(t) = ch.get(ms.talent) {
+                if controls.confirm()
+                    && let Some(t) = ch.get(ms.talent) {
                         cmds.write(PlayerCommand(Cmd::ChooseTalent(*t)));
                         ms.dirty = true;
                     }
-                }
             }
         }
         T_SYS => {

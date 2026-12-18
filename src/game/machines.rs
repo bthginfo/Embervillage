@@ -211,11 +211,10 @@ impl Game {
                 self.farm.chests.get_mut(&t).expect("chest")[index] = None;
             }
         }
-        if t == FOUND {
-            if let Some(c) = self.farm.chests.get_mut(&FOUND) {
+        if t == FOUND
+            && let Some(c) = self.farm.chests.get_mut(&FOUND) {
                 c.retain(|s| s.is_some());
             }
-        }
         ev.push(Ev::Stored(t));
         Ok(())
     }

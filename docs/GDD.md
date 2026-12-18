@@ -39,6 +39,7 @@ Nebenkreise: Sammeln (Beeren, Pilze, Muscheln), Holz und Stein (Bäume, Felsen),
 | Angeln, Truhen, Geräte (Einmachglas, Käsepresse, Webstuhl, Mühle, Ofen, Bienen), Karte | v1.0 |
 | Wünsche der Freunde (3 und 6 Herzen), Sammelbuch, tiefe Mine mit Kiste auf Ebene 50 | v1.5 |
 | Feste (4 im Jahr), Herzensszenen (4/8/10), Rabatt ab 7 Herzen, Kampf im Spielmodul, Glutwächter auf Ebene 50 | v2 |
+| Fehlerfrei spielbar: Sicherung der Spielstände, Doppeltipp für Endgültiges, Kamera an Häusern, Jahres-Test über zwei Jahre | v3 |
 
 ## Steuerung
 

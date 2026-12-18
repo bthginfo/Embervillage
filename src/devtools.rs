@@ -109,7 +109,19 @@ enum Do {
     /// stand before the nearest farm animal
     Animal,
     Log,
+    /// a check on the game, written to the log as ok or FAIL
+    Expect(&'static str, fn(&Game) -> bool),
+    /// a check that the mine shows the creatures the game has (alive ones)
+    ShownFoes,
+    /// a check that a heart scene in the talk was read to its last line
+    SceneRead,
     Quit,
+}
+
+fn check_line(at: &mut AutoTest, name: &str, ok: bool, detail: String) {
+    let line = format!("CHECK {name}: {} {detail}", if ok { "ok" } else { "FAIL" });
+    info!("AUTOTEST {line}");
+    at.log.push(line);
 }
 
 fn setup_rich(g: &mut Game) {
@@ -124,11 +136,10 @@ fn setup_rich(g: &mut Game) {
 }
 
 fn select_sword(g: &mut Game) {
-    if let Some(i) = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == crate::game::items::Item::Sword)) {
-        if i < crate::game::HOTBAR {
+    if let Some(i) = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == crate::game::items::Item::Sword))
+        && i < crate::game::HOTBAR {
             g.selected = i;
         }
-    }
 }
 
 fn setup_home(g: &mut Game) {
@@ -402,11 +413,13 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.3, Edit(summer_fest)),
                 (0.5, Teleport(SQUARE + Vec2::new(0.0, 19.0), 0.0)),
                 (4.0, Shot("g01_square")),
+                (0.1, Expect("the summer festival is on", |g| g.festival_now() == Some(crate::game::festival::Festival::Summer))),
                 (0.3, Meet(Npc::Ole)),
                 (0.5, Press(Btn::A)),
                 (1.5, Shot("g02_talk")),
                 (0.3, Press(Btn::A)),
                 (1.5, Shot("g03_pot")),
+                (0.1, Expect("took part in the festival", |g| g.joined_festival() && !g.inv.has(crate::game::items::Item::Melon, 1))),
                 (0.3, Press(Btn::B)),
                 (0.5, Meet(Npc::Hanne)),
                 (0.5, Press(Btn::A)),
@@ -417,7 +430,9 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.3, Press(Btn::B)),
                 (0.3, Press(Btn::B)),
                 (0.5, Shot("g05b_scene_end")),
+                (0.1, SceneRead),
                 (0.3, Press(Btn::B)),
+                (0.1, Expect("Hanne's scene was played", |g| g.scenes_seen.iter().any(|s| s == "hanne4"))),
                 (0.3, Log),
                 (0.5, Clock(20 * 60 + 30)),
                 (0.5, Teleport(SQUARE + Vec2::new(0.0, 19.0), 0.0)),
@@ -430,8 +445,12 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.3, Edit(weaken_guardian)),
                 (0.3, Cave(true)),
                 (1.0, Shot("g08_guardian")),
+                (0.1, ShownFoes),
+                (0.1, Expect("the guardian and its chest are there", |g| g.floor().is_some_and(|f| f.cache.is_some() && f.foes.len() == 1))),
                 (0.3, Press(Btn::X)),
                 (1.5, Shot("g09_cache")),
+                (0.1, Expect("the cache is open", |g| g.mine.treasure && g.inv.has(crate::game::items::Item::EmberBar, 3))),
+                (0.1, ShownFoes),
                 (0.5, Log),
                 (0.5, Quit),
             ]
@@ -446,9 +465,12 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.3, Edit(weaken_guardian)),
                 (0.3, Cave(true)),
                 (1.0, Shot("k01_guardian_and_chest")),
+                (0.1, ShownFoes),
                 (0.3, Log),
                 (0.3, Press(Btn::X)),
                 (1.5, Shot("k02_won")),
+                (0.1, Expect("the cache is open", |g| g.mine.treasure)),
+                (0.1, ShownFoes),
                 (0.5, Log),
                 (0.5, Quit),
             ]
@@ -516,6 +538,7 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.3, Edit(select_sword)),
                 (0.3, Cave(true)),
                 (1.5, Shot("m05_foe")),
+                (0.1, ShownFoes),
                 (0.3, Press(Btn::X)),
                 (0.7, Press(Btn::X)),
                 (0.7, Press(Btn::X)),
@@ -623,7 +646,7 @@ fn drive(
     terrain: Option<Res<Terrain>>,
     villagers: Query<(&Transform, &crate::npcview::Villager), Without<Player>>,
     wild: Res<crate::wildview::WildShown>,
-    (cave, ranch): (Res<crate::below::Shown>, Res<crate::ranchview::RanchShown>),
+    (cave, ranch, talk): (Res<crate::below::Shown>, Res<crate::ranchview::RanchShown>, Option<Res<crate::ui::talk::TalkState>>),
     foes: Query<(&Transform, &crate::below::FoeBody), (Without<Player>, Without<GameCamera>)>,
 ) {
     let Some(mut at) = at else { return };
@@ -777,7 +800,23 @@ fn drive(
                         at.log.push(line);
                     }
                 }
+                Do::Expect(name, f) => {
+                    let ok = game.as_ref().is_some_and(|g| f(g));
+                    check_line(&mut at, name, ok, String::new());
+                }
+                Do::SceneRead => {
+                    let left = talk.as_ref().map_or(usize::MAX, |t| t.scene.len());
+                    check_line(&mut at, "the heart scene was read to its end", left == 0, format!("({left} lines left)"));
+                }
+                Do::ShownFoes => {
+                    let shown = foes.iter().filter(|(_, f)| !f.down).count();
+                    let alive = game.as_ref().and_then(|g| g.floor().map(|f| (0..f.foes.len() as u32).filter(|i| g.foe_hp(*i) > 0.0).count())).unwrap_or(0);
+                    check_line(&mut at, "creatures shown = creatures in the game", shown == alive, format!("({shown} shown, {alive} in the game)"));
+                }
                 Do::Quit => {
+                    let fails = at.log.iter().filter(|l| l.starts_with("CHECK") && l.contains(": FAIL")).count();
+                    let checks = at.log.iter().filter(|l| l.starts_with("CHECK")).count();
+                    at.log.push(format!("CHECKS {checks}, FAILED {fails}"));
                     let path = format!("{}/log.txt", at.shots);
                     if let Ok(mut f) = std::fs::File::create(path) {
                         for l in &at.log {

@@ -126,12 +126,11 @@ fn sync_ranch(
         ));
     }
     // the greenhouse: a wooden frame with glass all round and a glass roof, the door in the south
-    if game.farm.greenhouse && !shown.greenhouse {
-        if let Some(c) = colliders.as_mut() {
+    if game.farm.greenhouse && !shown.greenhouse
+        && let Some(c) = colliders.as_mut() {
             shown.greenhouse = true;
             spawn_greenhouse(&mut commands, &terrain, c, &mut meshes, &mut mats);
         }
-    }
     // the animals
     let want: Vec<(u32, bool)> = game.ranch.animals.iter().map(|a| (a.id, a.grown(game.day))).collect();
     let mut keep = Vec::new();

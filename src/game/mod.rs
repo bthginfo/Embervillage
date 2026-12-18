@@ -17,6 +17,8 @@ pub mod quests;
 pub mod scenes;
 #[cfg(test)]
 mod texts;
+#[cfg(test)]
+mod year;
 pub mod shop;
 pub mod skills;
 pub mod talents;
@@ -183,8 +185,8 @@ impl Inventory {
                 if n == 0 {
                     return true;
                 }
-                if let Some(st) = s {
-                    if st.item == item && st.q == q {
+                if let Some(st) = s
+                    && st.item == item && st.q == q {
                         let k = st.count.min(n);
                         st.count -= k;
                         n -= k;
@@ -192,7 +194,6 @@ impl Inventory {
                             *s = None;
                         }
                     }
-                }
             }
         }
         n == 0
@@ -1191,14 +1192,19 @@ impl Game {
         self.health = self.max_health;
         self.report_pending = true;
         // the village's new day
-        if self.day % 7 == 0 {
+        if self.day.is_multiple_of(7) {
             for b in self.bonds.values_mut() {
                 b.week_gifts = 0;
             }
         }
         self.wild.morning();
         self.quests.morning(self.day, season, self.seed);
+        // (a new day always starts up on the island: the mine floor and its fights are gone)
         self.mine.floor = 0;
+        self.mine.broken.clear();
+        self.mine.hits.clear();
+        self.mine.foe_dmg.clear();
+        self.mine.slain.clear();
         self.animals_night(ev);
         self.friends_morning(ev);
         self.festival_morning(ev);

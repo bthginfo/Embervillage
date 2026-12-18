@@ -280,7 +280,7 @@ impl Npc {
                 } else if (9.0..13.0).contains(&hour) && !sunday && weekday != 5 {
                     Spot::Square
                 } else if hour < 18.0 {
-                    if weekday % 2 == 0 { Spot::Lake } else { Spot::Pier }
+                    if weekday.is_multiple_of(2) { Spot::Lake } else { Spot::Pier }
                 } else {
                     Spot::Home
                 }

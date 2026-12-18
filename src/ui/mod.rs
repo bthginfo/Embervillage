@@ -127,33 +127,17 @@ struct ToastLife {
 }
 
 fn spawn_toast_roots(mut commands: Commands) {
-    commands.spawn((
-        Node {
-            position_type: PositionType::Absolute,
-            top: px(92),
-            width: percent(100),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            row_gap: px(6),
-            ..default()
-        },
-        GlobalZIndex(500),
-        Pickable::IGNORE,
-        ToastList,
-    ));
-    commands.spawn((
-        Node {
-            position_type: PositionType::Absolute,
-            top: percent(24),
-            width: percent(100),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Center,
-            ..default()
-        },
-        GlobalZIndex(510),
-        Pickable::IGNORE,
-        BannerBox,
-    ));
+    // (one column: the short messages, and under them the banner, so the two never lie over each other)
+    commands
+        .spawn((
+            Node { position_type: PositionType::Absolute, top: px(92), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(10), ..default() },
+            GlobalZIndex(500),
+            Pickable::IGNORE,
+        ))
+        .with_children(|p| {
+            p.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(6), ..default() }, Pickable::IGNORE, ToastList));
+            p.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() }, Pickable::IGNORE, BannerBox));
+        });
 }
 
 fn show_toasts(
@@ -296,7 +280,7 @@ pub fn money(m: u64) -> String {
     let s = m.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
             out.push('.');
         }
         out.push(c);

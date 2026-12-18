@@ -36,7 +36,7 @@ pub fn render_scale(settings: &Settings) -> f32 {
 }
 
 #[derive(Resource, Default)]
-struct Scaled {
+pub struct Scaled {
     image: Option<Handle<Image>>,
     size: UVec2,
     display: Option<(Entity, Entity)>,

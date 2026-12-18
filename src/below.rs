@@ -31,7 +31,7 @@ pub fn cell_center(c: (usize, usize)) -> Vec2 {
 
 fn cell_at(p: Vec2) -> Option<(usize, usize)> {
     let l = (p - ORIGIN) / CELL;
-    (l.x >= 0.0 && l.y >= 0.0 && l.x < SIZE as f32 && l.y < SIZE as f32).then(|| (l.x as usize, l.y as usize))
+    (l.x >= 0.0 && l.y >= 0.0 && l.x < SIZE as f32 && l.y < SIZE as f32).then_some((l.x as usize, l.y as usize))
 }
 
 /// Can one stand here below the earth?
@@ -420,13 +420,11 @@ fn dying(mut commands: Commands, time: Res<Time>, mut q: Query<(Entity, &mut Dyi
 /// A struck rock shakes.
 fn shake_rocks(mut commands: Commands, mut events: MessageReader<GameEvent>, shown: Res<Shown>, q: Query<&Transform>) {
     for GameEvent(e) in events.read() {
-        if let Ev::RockHit { i, broken: false } = e {
-            if let Some((_, ent)) = shown.rocks.iter().find(|(k, _)| k == i) {
-                if let Ok(tf) = q.get(*ent) {
+        if let Ev::RockHit { i, broken: false } = e
+            && let Some((_, ent)) = shown.rocks.iter().find(|(k, _)| k == i)
+                && let Ok(tf) = q.get(*ent) {
                     commands.entity(*ent).insert(crate::farmview::Wobble { t: 0.0, base: tf.rotation });
                 }
-            }
-        }
     }
 }
 

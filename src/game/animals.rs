@@ -137,6 +137,9 @@ impl Game {
     }
 
     pub(super) fn build_house(&mut self, h: House, ev: &mut Vec<Ev>) -> Result<(), No> {
+        if !self.shop_open(super::shop::ShopId::Ranch) {
+            return no(format!("Martas Tierhof hat gerade zu (geöffnet {}).", super::shop::ShopId::Ranch.hours()));
+        }
         if self.ranch.has(h) {
             return no(format!("Du hast schon einen {}.", h.name()));
         }
@@ -171,6 +174,9 @@ impl Game {
     }
 
     pub(super) fn enlarge(&mut self, h: House, ev: &mut Vec<Ev>) -> Result<(), No> {
+        if !self.shop_open(super::shop::ShopId::Ranch) {
+            return no(format!("Martas Tierhof hat gerade zu (geöffnet {}).", super::shop::ShopId::Ranch.hours()));
+        }
         if !self.ranch.has(h) {
             return no(format!("Du hast noch keinen {}.", h.name()));
         }
@@ -192,6 +198,9 @@ impl Game {
     }
 
     pub(super) fn buy_animal(&mut self, k: Kind, ev: &mut Vec<Ev>) -> Result<(), No> {
+        if !self.shop_open(super::shop::ShopId::Ranch) {
+            return no(format!("Martas Tierhof hat gerade zu (geöffnet {}).", super::shop::ShopId::Ranch.hours()));
+        }
         let d = k.def();
         if !self.ranch.has(d.house) {
             return no(format!("Für ein {} brauchst du erst einen {}.", d.name, d.house.name()));
@@ -330,10 +339,25 @@ mod tests {
 
     fn rich() -> Game {
         let mut g = Game::new(4, "T", "H", 0);
+        // (Marta's farm is open: a weekday at ten)
+        g.day = 1;
+        g.clock = 10 * 60;
         g.money = 50_000;
         g.inv.add(Stack::new(Item::Wood, 300));
         g.inv.add(Stack::new(Item::Stone, 200));
         g
+    }
+
+    #[test]
+    fn marta_sells_only_while_open() {
+        let mut g = rich();
+        g.clock = 6 * 60;
+        assert!(g.apply(Cmd::Build(House::Coop)).is_err(), "not before eight");
+        g.clock = 10 * 60;
+        g.apply(Cmd::Build(House::Coop)).unwrap();
+        g.clock = 17 * 60;
+        assert!(g.apply(Cmd::BuyAnimal(Kind::Hen)).is_err(), "not after four");
+        assert!(g.apply(Cmd::Enlarge(House::Coop)).is_err());
     }
 
     #[test]

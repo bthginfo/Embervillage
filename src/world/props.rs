@@ -66,23 +66,28 @@ pub struct Collider {
 /// is an xz circle with the height above which it begins.
 #[derive(Resource, Default)]
 pub struct Crowns {
-    pub cells: bevy::platform::collections::HashMap<(i32, i32), Vec<(Vec2, f32, f32, bool)>>,
+    /// (centre, radius, bottom, top, leaves)
+    pub cells: bevy::platform::collections::HashMap<(i32, i32), Vec<(Vec2, f32, f32, f32, bool)>>,
 }
 
 impl Crowns {
     const CELL: f32 = 16.0;
     /// Something solid (a house): the camera is pulled in before it.
     pub fn add(&mut self, c: Vec2, r: f32, bottom: f32) {
-        self.put(c, r, bottom, false);
+        self.put(c, r, bottom, f32::INFINITY, false);
+    }
+    /// A house: solid from its foot up to its roof.
+    pub fn add_house(&mut self, c: Vec2, r: f32, bottom: f32, top: f32) {
+        self.put(c, r, bottom, top, false);
     }
     /// A tree's crown: the camera may pass into it (the leaves between it and the hero are drawn away, see
     /// `leaf.wesl`), so that standing by a tree does not bring the eye right up to the hero.
     pub fn add_leaves(&mut self, c: Vec2, r: f32, bottom: f32) {
-        self.put(c, r, bottom, true);
+        self.put(c, r, bottom, f32::INFINITY, true);
     }
-    fn put(&mut self, c: Vec2, r: f32, bottom: f32, leaves: bool) {
+    fn put(&mut self, c: Vec2, r: f32, bottom: f32, top: f32, leaves: bool) {
         let k = ((c.x / Self::CELL).floor() as i32, (c.y / Self::CELL).floor() as i32);
-        self.cells.entry(k).or_default().push((c, r, bottom, leaves));
+        self.cells.entry(k).or_default().push((c, r, bottom, top, leaves));
     }
     /// Whether this point is inside something solid (crowns of leaves do not count).
     pub fn hit(&self, p: Vec3) -> bool {
@@ -91,8 +96,8 @@ impl Crowns {
         for dx in -1..=1 {
             for dz in -1..=1 {
                 if let Some(v) = self.cells.get(&(kx + dx, kz + dz)) {
-                    for (c, r, bottom, leaves) in v {
-                        if !leaves && p.y > *bottom && Vec2::new(p.x, p.z).distance(*c) < *r {
+                    for (c, r, bottom, top, leaves) in v {
+                        if !leaves && p.y > *bottom && p.y < *top && Vec2::new(p.x, p.z).distance(*c) < *r {
                             return true;
                         }
                     }
@@ -100,6 +105,35 @@ impl Crowns {
             }
         }
         false
+    }
+
+    /// How far from the hero (at `from`) along `dir` the first solid thing stands, if nearer than `max`. A house the
+    /// hero stands right by (inside its rough circle, outside its walls) only counts deeper in than the hero is.
+    pub fn first_block(&self, from: Vec3, dir: Vec3, max: f32) -> Option<f32> {
+        let mut s = 1.2;
+        while s < max {
+            let p = from + dir * s;
+            let kx = (p.x / Self::CELL).floor() as i32;
+            let kz = (p.z / Self::CELL).floor() as i32;
+            for dx in -1..=1 {
+                for dz in -1..=1 {
+                    let Some(v) = self.cells.get(&(kx + dx, kz + dz)) else { continue };
+                    for (c, r, bottom, top, leaves) in v {
+                        if *leaves || p.y <= *bottom || p.y >= *top {
+                            continue;
+                        }
+                        let d = Vec2::new(p.x, p.z).distance(*c);
+                        let hero = Vec2::new(from.x, from.z).distance(*c);
+                        let limit = if hero < *r { (hero - 0.8).min(*r) } else { *r };
+                        if d < limit {
+                            return Some(s);
+                        }
+                    }
+                }
+            }
+            s += 0.4;
+        }
+        None
     }
 }
 
@@ -1210,4 +1244,28 @@ pub fn village_trees() -> Vec<Vec2> {
     v.push(HOUSE_POS + Vec2::new(-14.0, -6.0));
     v.push(HOUSE_POS + Vec2::new(16.0, -9.0));
     v
+}
+
+#[cfg(test)]
+mod camera_tests {
+    use super::*;
+
+    #[test]
+    fn houses_block_the_view_only_where_they_are() {
+        let mut cr = Crowns::default();
+        cr.add_house(Vec2::ZERO, 5.0, -2.0, 12.0);
+        // (from out in the street, looking across the house: blocked)
+        assert!(cr.first_block(Vec3::new(9.0, 1.0, 0.0), Vec3::NEG_X, 20.0).is_some());
+        // (looking away from the house: free)
+        assert!(cr.first_block(Vec3::new(9.0, 1.0, 0.0), Vec3::X, 20.0).is_none());
+        // (standing at the wall, inside the rough circle, looking away: free; looking in: blocked)
+        assert!(cr.first_block(Vec3::new(4.5, 1.0, 0.0), Vec3::new(1.0, 0.6, 0.0).normalize(), 20.0).is_none());
+        assert!(cr.first_block(Vec3::new(4.5, 1.0, 0.0), Vec3::NEG_X, 20.0).is_some());
+        // (high over the roof: free)
+        assert!(cr.first_block(Vec3::new(9.0, 13.0, 0.0), Vec3::NEG_X, 20.0).is_none());
+        // (leaves never block)
+        let mut trees = Crowns::default();
+        trees.add_leaves(Vec2::ZERO, 5.0, 2.0);
+        assert!(trees.first_block(Vec3::new(9.0, 3.0, 0.0), Vec3::NEG_X, 20.0).is_none());
+    }
 }

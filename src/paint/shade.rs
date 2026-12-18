@@ -121,3 +121,9 @@ impl ShadeMap {
         img
     }
 }
+
+impl Default for ShadeMap {
+    fn default() -> Self {
+        Self::new()
+    }
+}

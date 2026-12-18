@@ -190,7 +190,7 @@ impl Floor {
             }
         }
         let far = *open.iter().max_by_key(|k| dist[**k]).expect("open");
-        let rest = level % 5 == 0;
+        let rest = level.is_multiple_of(5);
         let at = |k: usize| (k % SIZE, k / SIZE);
         // rocks and creatures on open cells away from the way in and the ladder
         let mut rocks = Vec::new();
@@ -398,7 +398,7 @@ impl Game {
         self.stats.earned += 10_000;
         ev.push(Ev::Money(10_000));
         ev.push(Ev::CacheOpened);
-        ev.push(Ev::Note("Der Glutwächter fällt – dahinter die Kiste der alten Bergleute! Glutbarren, Diamanten und 10.000 Taler.".into()));
+        ev.push(Ev::Note("Der Glutwächter fällt – dahinter die Kiste der alten Bergleute! Glutbarren, Diamanten, ein Münzstapel und 10.000 Taler.".into()));
     }
 
     fn go_floor(&mut self, f: u32, ev: &mut Vec<Ev>) {
