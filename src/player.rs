@@ -1,0 +1,449 @@
+//! The player in the world: walking (with the land, houses, trees and what lies on the farm in the way), the camera
+//! that follows from above and behind (turned and zoomed by the player), the tile in front of them that a tool
+//! works on, and the buttons: X uses what is in the hand, A acts on what is near (harvest, the bin, the door), Y eats.
+
+use crate::assets::Anim;
+use crate::game::farm::{self, Tile};
+use crate::game::items::Item;
+use crate::game::{tuning, Cmd, Ev, Game};
+use crate::input::{Btn, Controls};
+use crate::models::{spawn_visual, AnimCtl, FigureAssets, Held, Look, PLAYER_LOOKS};
+use crate::session::{GameEvent, PlayerCommand};
+use crate::states::{in_world, AppState, PlayState};
+use crate::util::*;
+use crate::world::layout::*;
+use crate::world::props::{Colliders, Crowns};
+use crate::world::terrain::{ground_height, Terrain};
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::prelude::*;
+
+#[derive(Component)]
+pub struct Player;
+
+/// The camera that follows the player: its turn round them, its height angle, its distance.
+#[derive(Component, Clone)]
+pub struct GameCamera {
+    pub yaw: f32,
+    pub pitch: f32,
+    pub dist: f32,
+    /// where it looks (smoothed)
+    pub focus: Vec3,
+}
+
+#[derive(Component, Default)]
+pub struct Mover {
+    pub vel: Vec2,
+    pub facing: Vec2,
+    /// seconds the player stands still for a swing
+    pub busy: f32,
+}
+
+/// The marker on the tile a tool would work on.
+#[derive(Component)]
+pub struct TileCursor;
+
+/// What the buttons would do now (for the HUD's hints).
+#[derive(Resource, Default, Clone, PartialEq)]
+pub struct Prompt {
+    pub a: Option<String>,
+    pub x: Option<String>,
+    pub y: Option<String>,
+}
+
+/// Something near the player to act on with A.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Near {
+    Bin,
+    Door,
+    Water,
+    Crop(Tile),
+}
+
+pub fn player_pos(q: &Query<&Transform, With<Player>>) -> Option<Vec2> {
+    q.single().ok().map(|t| flat(t.translation))
+}
+
+pub fn spawn_player(mut commands: Commands, server: Res<AssetServer>, fa: Res<FigureAssets>, terrain: Res<Terrain>, game: Res<Game>, mut meshes: ResMut<Assets<Mesh>>, mut mats: ResMut<Assets<StandardMaterial>>) {
+    let p = WAKE_POS;
+    let h = ground_height(&terrain, p.x, p.y);
+    let (model, _, parts) = PLAYER_LOOKS[(game.look as usize).min(PLAYER_LOOKS.len() - 1)];
+    let root = commands
+        .spawn((
+            Transform::from_xyz(p.x, h, p.y).with_rotation(Quat::from_rotation_y(0.0)),
+            Visibility::default(),
+            Player,
+            Mover { facing: Vec2::Y, ..default() },
+            AnimCtl::default(),
+            Held::default(),
+            DespawnOnExit(AppState::Playing),
+        ))
+        .id();
+    spawn_visual(&mut commands, &server, &fa, root, model, 1.0, Look { show: parts.to_vec(), tint: None });
+    let yaw = 0.0;
+    commands.spawn((
+        Camera3d::default(),
+        Camera { order: 0, ..default() },
+        Projection::Perspective(PerspectiveProjection { fov: 50f32.to_radians(), far: 5200.0, near: 0.3, ..default() }),
+        Tonemapping::None,
+        DistanceFog { falloff: FogFalloff::Exponential { density: 0.0036 }, ..default() },
+        Transform::from_xyz(p.x, h + 10.0, p.y + 12.0).looking_at(Vec3::new(p.x, h + 1.0, p.y), Vec3::Y),
+        GameCamera { yaw, pitch: 0.78, dist: 14.0, focus: Vec3::new(p.x, h + 1.0, p.y) },
+        IsDefaultUiCamera,
+        DespawnOnExit(AppState::Playing),
+    ));
+    // the tile cursor: a thin square frame
+    let mut mb = crate::world::meshgen::MeshBuf::default();
+    let w = TILE * 0.5;
+    let t = 0.07;
+    let c = LinearRgba::new(1.0, 0.97, 0.85, 0.8);
+    for (x, z, sx, sz) in [(0.0, -w, w * 2.0, t), (0.0, w, w * 2.0, t), (-w, 0.0, t, w * 2.0), (w, 0.0, t, w * 2.0)] {
+        mb.add_solid(&crate::world::meshgen::cuboid(sx, 0.03, sz), Transform::from_xyz(x, 0.0, z), c);
+    }
+    commands.spawn((
+        Mesh3d(meshes.add(mb.build())),
+        MeshMaterial3d(mats.add(StandardMaterial { base_color: Color::srgba(1.0, 0.97, 0.85, 0.75), unlit: true, alpha_mode: AlphaMode::Blend, ..default() })),
+        Transform::from_xyz(p.x, h, p.y),
+        Visibility::Hidden,
+        TileCursor,
+        crate::paint::KeepStandard,
+        bevy::light::NotShadowCaster,
+        DespawnOnExit(AppState::Playing),
+    ));
+}
+
+/// Push a circle out of what stands on the farm.
+fn farm_resolve(game: &Game, mut p: Vec2, r: f32) -> Vec2 {
+    let Some(t0) = tile_at(p).map(|t| (t.x, t.y)) else {
+        // (just outside the farm the edge tiles still count)
+        let l = (p - FARM_ORIGIN) / TILE;
+        if l.x < -2.0 || l.y < -2.0 || l.x > FARM_W as f32 + 1.0 || l.y > FARM_H as f32 + 1.0 {
+            return p;
+        }
+        return farm_resolve_at(game, p, r, (l.x.floor() as i32, l.y.floor() as i32));
+    };
+    p = farm_resolve_at(game, p, r, t0);
+    p
+}
+
+fn farm_resolve_at(game: &Game, mut p: Vec2, r: f32, t0: Tile) -> Vec2 {
+    for dy in -1..=1 {
+        for dx in -1..=1 {
+            let t = (t0.0 + dx, t0.1 + dy);
+            let Some(o) = game.farm.objs.get(&t) else { continue };
+            if !o.blocks() {
+                continue;
+            }
+            let c = farm::world_of(t);
+            let rr = match o {
+                farm::Obj::Tree(..) => 0.55,
+                farm::Obj::Boulder(_) | farm::Obj::Stump(_) => 0.6,
+                _ => 0.42,
+            } + r;
+            let d = p - c;
+            let l = d.length();
+            if l < rr && l > 1e-4 {
+                p = c + d / l * rr;
+            }
+        }
+    }
+    p
+}
+
+#[allow(clippy::too_many_arguments)]
+fn move_player(
+    time: Res<Time>,
+    controls: Res<Controls>,
+    terrain: Res<Terrain>,
+    colliders: Option<Res<Colliders>>,
+    game: Res<Game>,
+    cam: Query<&GameCamera>,
+    mut q: Query<(&mut Transform, &mut Mover, &mut AnimCtl), With<Player>>,
+) {
+    let dt = time.delta_secs().min(0.05);
+    let Ok((mut tf, mut mv, mut anim)) = q.single_mut() else { return };
+    let yaw = cam.single().map(|c| c.yaw).unwrap_or(0.0);
+    mv.busy = (mv.busy - dt).max(0.0);
+    let input = controls.move_axis.clamp_length_max(1.0);
+    // (forward on the stick is away from the camera)
+    let fwd = Vec2::new(-yaw.sin(), -yaw.cos());
+    let right = Vec2::new(-fwd.y, fwd.x);
+    let dir = fwd * input.y + right * input.x;
+    let mag = dir.length();
+    let speed = if mag < 0.05 || mv.busy > 0.0 {
+        0.0
+    } else if controls.pressed(Btn::LB) || mag > 0.92 {
+        tuning::RUN_SPEED * mag.max(0.8)
+    } else {
+        tuning::WALK_SPEED * mag.max(0.4)
+    };
+    let target = if speed > 0.0 { dir.normalize() * speed } else { Vec2::ZERO };
+    mv.vel = mv.vel.lerp(target, (dt * 14.0).min(1.0));
+    if mag > 0.05 && mv.busy <= 0.0 {
+        mv.facing = mv.facing.lerp(dir.normalize(), (dt * 14.0).min(1.0)).normalize_or(dir.normalize());
+    }
+    let p = flat(tf.translation);
+    let mut np = p + mv.vel * dt;
+    if let Some(c) = &colliders {
+        np = c.resolve(np, 0.38);
+    }
+    np = farm_resolve(&game, np, 0.32);
+    if !crate::world::walkable_at(&terrain, np) {
+        // (slide along the edge: try each axis on its own)
+        let a = Vec2::new(np.x, p.y);
+        let b = Vec2::new(p.x, np.y);
+        np = if crate::world::walkable_at(&terrain, a) {
+            a
+        } else if crate::world::walkable_at(&terrain, b) {
+            b
+        } else {
+            p
+        };
+    }
+    let moved = np.distance(p) / dt.max(1e-4);
+    tf.translation = Vec3::new(np.x, ground_height(&terrain, np.x, np.y), np.y);
+    tf.rotation = Quat::from_rotation_y(mv.facing.x.atan2(mv.facing.y));
+    anim.speed = if mv.vel.length() > 0.2 { moved.min(mv.vel.length()) } else { 0.0 };
+}
+
+fn follow_camera(time: Res<Time<Real>>, controls: Res<Controls>, crowns: Option<Res<Crowns>>, terrain: Res<Terrain>, player: Query<&Transform, (With<Player>, Without<GameCamera>)>, mut cam: Query<(&mut Transform, &mut GameCamera)>, play: Option<Res<State<PlayState>>>) {
+    let dt = time.delta_secs().min(0.05);
+    let Ok(ptf) = player.single() else { return };
+    let Ok((mut tf, mut c)) = cam.single_mut() else { return };
+    let free = play.is_some_and(|p| *p.get() == PlayState::World);
+    if free {
+        c.yaw = wrap_angle(c.yaw - controls.look_axis.x * dt * 2.4);
+        c.pitch = (c.pitch + controls.look_axis.y * dt * 1.2).clamp(0.45, 1.25);
+        c.dist = (c.dist + controls.zoom * 0.9).clamp(6.0, 30.0);
+        if controls.pressed(Btn::LT) {
+            c.dist = (c.dist + dt * 12.0).min(30.0);
+        }
+        if controls.pressed(Btn::RT) {
+            c.dist = (c.dist - dt * 12.0).max(6.0);
+        }
+    }
+    let target = ptf.translation + Vec3::Y * 1.1;
+    c.focus = c.focus.lerp(target, (dt * 9.0).min(1.0));
+    let dir = Vec3::new(c.yaw.sin() * c.pitch.cos(), c.pitch.sin(), c.yaw.cos() * c.pitch.cos());
+    let mut d = c.dist;
+    let mut eye = c.focus + dir * d;
+    // (pulled in before a house's wall, and kept above the ground)
+    if let Some(cr) = &crowns {
+        while d > 3.0 && cr.hit(eye) {
+            d -= 0.5;
+            eye = c.focus + dir * d;
+        }
+    }
+    let g = terrain.height(eye.x, eye.z).max(WATER_Y);
+    if eye.y < g + 1.2 {
+        eye.y = g + 1.2;
+    }
+    *tf = Transform::from_translation(eye).looking_at(c.focus, Vec3::Y);
+}
+
+/// What is near enough to act on with A.
+pub fn near_thing(game: &Game, terrain: &Terrain, pos: Vec2, facing: Vec2) -> Option<Near> {
+    let ahead = farm::tile_ahead(pos, facing);
+    if game.farm.soil.get(&ahead).and_then(|s| s.crop).is_some_and(|c| c.ripe()) || matches!(game.farm.objs.get(&ahead), Some(farm::Obj::Forage(_))) {
+        return Some(Near::Crop(ahead));
+    }
+    // (a ripe crop right under the feet, too)
+    let under = farm::tile_ahead(pos, Vec2::ZERO);
+    if game.farm.soil.get(&under).and_then(|s| s.crop).is_some_and(|c| c.ripe()) {
+        return Some(Near::Crop(under));
+    }
+    if pos.distance(SHIP_BIN) < 2.6 {
+        return Some(Near::Bin);
+    }
+    if pos.distance(HOUSE_DOOR) < 2.6 {
+        return Some(Near::Door);
+    }
+    let a = pos + facing.normalize_or_zero() * 1.6;
+    if terrain.height(a.x, a.y) < WATER_Y - 0.25 && pos.x < UNDER_X - 400.0 {
+        return Some(Near::Water);
+    }
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn act(
+    mut controls: ResMut<Controls>,
+    terrain: Res<Terrain>,
+    game: Res<Game>,
+    mut q: Query<(&Transform, &mut Mover), With<Player>>,
+    mut cmds: MessageWriter<PlayerCommand>,
+    mut next: ResMut<NextState<PlayState>>,
+    mut prompt: ResMut<Prompt>,
+    mut open: ResMut<crate::ui::OpenPanel>,
+) {
+    let Ok((tf, mv)) = q.single_mut() else { return };
+    let pos = flat(tf.translation);
+    let facing = mv.facing;
+    // the hotbar
+    if let Some(i) = controls.key_slot.filter(|i| *i < crate::game::HOTBAR) {
+        cmds.write(PlayerCommand(Cmd::Select(i)));
+    }
+    if controls.just_pressed(Btn::RB) {
+        cmds.write(PlayerCommand(Cmd::Select((game.selected + 1) % crate::game::HOTBAR)));
+    }
+    if controls.just_pressed(Btn::LB) && controls.move_axis.length() < 0.1 {
+        cmds.write(PlayerCommand(Cmd::Select((game.selected + crate::game::HOTBAR - 1) % crate::game::HOTBAR)));
+    }
+    let near = near_thing(&game, &terrain, pos, facing);
+    let hand = game.in_hand().map(|s| s.item);
+    let ahead = farm::tile_ahead(pos, facing);
+    // what the buttons would do
+    let mut p = Prompt::default();
+    p.a = near.map(|n| match n {
+        Near::Bin => "Versandkiste".to_string(),
+        Near::Door => "Schlafen".to_string(),
+        Near::Water if hand == Some(Item::WateringCan) => "Auffüllen".to_string(),
+        Near::Water => "Wasser".to_string(),
+        Near::Crop(_) => "Ernten".to_string(),
+    });
+    if near == Some(Near::Water) && hand != Some(Item::WateringCan) {
+        p.a = None;
+    }
+    p.x = hand.map(|h| match h {
+        Item::Hoe => "Hacken".into(),
+        Item::WateringCan => format!("Gießen ({}/{})", game.water, game.can_capacity()),
+        Item::Axe => "Hacken (Holz)".into(),
+        Item::Pickaxe => "Zerschlagen".into(),
+        Item::Scythe => "Mähen".into(),
+        Item::Sword => "Schlagen".into(),
+        i if i.crop().is_some() => "Säen".into(),
+        i if i.edible() => "Essen".into(),
+        i => format!("{} benutzen", i.name()),
+    });
+    p.y = hand.filter(|h| h.edible()).map(|_| "Essen".into());
+    if *prompt != p {
+        *prompt = p;
+    }
+    if controls.just_pressed(Btn::Start) {
+        controls.consume(Btn::Start);
+        *open = crate::ui::OpenPanel::Menu;
+        next.set(PlayState::Menu);
+        return;
+    }
+    if mv.busy > 0.0 {
+        return;
+    }
+    if controls.just_pressed(Btn::A) {
+        controls.consume(Btn::A);
+        match near {
+            Some(Near::Crop(t)) => {
+                cmds.write(PlayerCommand(Cmd::Harvest(t)));
+            }
+            Some(Near::Bin) => {
+                *open = crate::ui::OpenPanel::Bin;
+                next.set(PlayState::Shop);
+            }
+            Some(Near::Door) => {
+                *open = crate::ui::OpenPanel::Sleep;
+                next.set(PlayState::Confirm);
+            }
+            Some(Near::Water) if hand == Some(Item::WateringCan) => {
+                cmds.write(PlayerCommand(Cmd::Refill));
+            }
+            _ => {}
+        }
+    }
+    if controls.just_pressed(Btn::X) {
+        controls.consume(Btn::X);
+        match hand {
+            Some(Item::WateringCan) if near == Some(Near::Water) => {
+                cmds.write(PlayerCommand(Cmd::Refill));
+            }
+            Some(h) if h.edible() && !farm::on_farm(ahead) => {
+                cmds.write(PlayerCommand(Cmd::Eat));
+            }
+            Some(_) => {
+                cmds.write(PlayerCommand(Cmd::UseOn(ahead)));
+            }
+            None => {}
+        }
+    }
+    if controls.just_pressed(Btn::Y) {
+        controls.consume(Btn::Y);
+        if hand.is_some_and(|h| h.edible()) {
+            cmds.write(PlayerCommand(Cmd::Eat));
+        }
+    }
+}
+
+/// The figure answers what happened: a swing, reaching down, eating; and holds the tool in the hand.
+fn react(mut events: MessageReader<GameEvent>, game: Res<Game>, mut q: Query<(&mut AnimCtl, &mut Mover, &mut Held), With<Player>>) {
+    let Ok((mut anim, mut mv, mut held)) = q.single_mut() else { return };
+    held.item = game.in_hand().map(|s| s.item).filter(|i| i.is_tool());
+    for GameEvent(e) in events.read() {
+        match e {
+            Ev::Swing(t) => {
+                anim.trigger(match t {
+                    Item::Scythe | Item::Sword => Anim::Slice,
+                    Item::WateringCan => Anim::Use,
+                    _ => Anim::Chop,
+                });
+                anim.rate = 1.35;
+                mv.busy = 0.42;
+            }
+            Ev::Planted(..) | Ev::Harvested(..) | Ev::Refilled => {
+                anim.trigger(Anim::Interact);
+                anim.rate = 1.5;
+                mv.busy = 0.3;
+            }
+            Ev::Ate(..) => {
+                anim.trigger(Anim::Use);
+                anim.rate = 1.2;
+                mv.busy = 0.5;
+            }
+            Ev::LevelUp(..) => {
+                anim.trigger(Anim::Cheer);
+                anim.rate = 1.0;
+            }
+            _ => {}
+        }
+    }
+}
+
+fn place_cursor(game: Res<Game>, terrain: Res<Terrain>, q: Query<(&Transform, &Mover), With<Player>>, mut cur: Query<(&mut Transform, &mut Visibility), (With<TileCursor>, Without<Player>)>) {
+    let Ok((tf, mv)) = q.single() else { return };
+    let Ok((mut ctf, mut vis)) = cur.single_mut() else { return };
+    let t = farm::tile_ahead(flat(tf.translation), mv.facing);
+    let show = farm::on_farm(t) && game.in_hand().is_some_and(|s| s.item.is_tool() || s.item.crop().is_some() || s.item.cat() == crate::game::items::Cat::Machine || s.item == Item::Fertilizer);
+    *vis = if show { Visibility::Inherited } else { Visibility::Hidden };
+    if show {
+        let c = farm::world_of(t);
+        ctf.translation = Vec3::new(c.x, terrain.height(c.x, c.y) + 0.06, c.y);
+    }
+}
+
+/// Back at the house in the morning.
+pub fn wake_up(terrain: &Terrain, q: &mut Query<(&mut Transform, &mut Mover), With<Player>>) {
+    if let Ok((mut tf, mut mv)) = q.single_mut() {
+        tf.translation = Vec3::new(WAKE_POS.x, ground_height(terrain, WAKE_POS.x, WAKE_POS.y), WAKE_POS.y);
+        mv.facing = Vec2::Y;
+        mv.vel = Vec2::ZERO;
+    }
+}
+
+/// Which zone the player is in (for the light, music and the HUD).
+fn track_zone(terrain: Res<Terrain>, q: Query<&Transform, With<Player>>, mut zone: ResMut<crate::world::CurrentZone>) {
+    let Ok(tf) = q.single() else { return };
+    let z = terrain.zone(tf.translation.x, tf.translation.z);
+    if zone.0 != z {
+        zone.0 = z;
+    }
+}
+
+/// The player's systems (the session reads the commands they send after them).
+#[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PlayerSet;
+
+pub struct PlayerPlugin;
+
+impl Plugin for PlayerPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Prompt>()
+            .add_systems(OnEnter(AppState::Playing), spawn_player)
+            .add_systems(Update, (move_player.run_if(in_world), act.run_if(in_world), react, place_cursor, follow_camera, track_zone).chain().in_set(PlayerSet).run_if(in_state(AppState::Playing)));
+    }
+}

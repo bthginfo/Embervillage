@@ -1,0 +1,44 @@
+[package]
+name = "embervillage"
+version = "0.1.0"
+edition = "2024"
+description = "Embervillage - a cozy farming and life game on an island"
+publish = false
+license = "MIT"
+
+[lib]
+name = "embervillage"
+crate-type = ["lib", "cdylib"]
+
+[[bin]]
+name = "embervillage"
+path = "src/main.rs"
+
+[dependencies]
+bevy = { version = "0.20.1", features = ["android-game-activity", "wav"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "unwind"
+
+[features]
+default = []
+# Developer build: readable ECS names in error messages.
+dev = ["bevy/debug"]
+
+# wgpu-hal with one change (src/vulkan/descriptor.rs): a descriptor set that a driver refuses with
+# VK_ERROR_FRAGMENTED_POOL or VK_ERROR_OUT_OF_POOL_MEMORY is taken from a new pool instead of panicking (Mali-G68).
+# MIT/Apache-2.0, licences in third_party/wgpu-hal/.
+[patch.crates-io]
+wgpu-hal = { path = "third_party/wgpu-hal" }

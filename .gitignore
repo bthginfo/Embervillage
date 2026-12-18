@@ -1,0 +1,11 @@
+/target
+**/*.rs.bk
+android/app/src/main/jniLibs/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+/screenshots/tmp
+/assets/_preview
+.claude/worktrees/

@@ -1,0 +1,71 @@
+name: Android APK
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable) + Android target
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add aarch64-linux-android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android SDK / NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build native library
+        run: |
+          cargo install cargo-ndk --locked
+          cargo ndk -t arm64-v8a -P 31 -o android/app/src/main/jniLibs build --release --lib
+
+      - name: Assemble APKs (tablet, phone)
+        working-directory: android
+        run: |
+          # versionCode and versionName come from android/gradle.properties (raised by tools/release.sh)
+          VERSION=$(sed -n 's/^versionName=//p' gradle.properties)
+          chmod +x gradlew
+          ./gradlew assembleTabletRelease assemblePhoneRelease --no-daemon
+          cp app/build/outputs/apk/tablet/release/app-tablet-release.apk ../Embervillage-Tablet-$VERSION.apk
+          cp app/build/outputs/apk/phone/release/app-phone-release.apk ../Embervillage-Phone-$VERSION.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Embervillage-apks
+          path: Embervillage-*.apk
+
+      - name: Attach to release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Embervillage-*.apk
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux libraries
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev libudev-dev libasound2-dev
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test

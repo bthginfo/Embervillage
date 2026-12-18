@@ -1,0 +1,13 @@
+[versions]
+agp = "8.7.3"
+appcompat = "1.7.0"
+core = "1.13.1"
+gamesActivity = "4.4.0" # must match the android-activity crate used by bevy 0.20
+
+[libraries]
+appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+core = { group = "androidx.core", name = "core", version.ref = "core" }
+games-activity = { group = "androidx.games", name = "games-activity", version.ref = "gamesActivity" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

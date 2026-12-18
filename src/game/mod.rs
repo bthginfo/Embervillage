@@ -1,0 +1,973 @@
+//! The game itself, without pictures: the calendar, the backpack, the fields, money and energy, and every thing the
+//! player can do as a checked command ([`Cmd`]) that either changes the state and says what happened ([`Ev`]), or
+//! is refused with a reason. The visible world only reads this state and sends commands; tests drive it directly.
+
+pub mod crops;
+pub mod farm;
+pub mod items;
+pub mod skills;
+pub mod tuning;
+
+use crate::util::Rng;
+use bevy::prelude::Resource;
+use crops::{CropId, Season};
+use farm::{Farm, Obj, Soil, Tile};
+use items::{Cat, Item, Stack};
+use serde::{Deserialize, Serialize};
+use skills::{Skill, Skills};
+
+pub const DAYS_PER_SEASON: u32 = 28;
+/// The clock in minutes since midnight: the day begins at six and ends (one faints) at two at night.
+pub const DAY_START: u32 = 6 * 60;
+pub const DAY_END: u32 = 26 * 60;
+pub const BACKPACK: usize = 30;
+pub const HOTBAR: usize = 10;
+pub const SAVE_VERSION: u32 = 1;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, Default)]
+pub enum Weather {
+    #[default]
+    Sun,
+    Rain,
+    Snow,
+}
+
+impl Weather {
+    pub fn name(self) -> &'static str {
+        match self {
+            Weather::Sun => "Sonnig",
+            Weather::Rain => "Regen",
+            Weather::Snow => "Schnee",
+        }
+    }
+    pub fn wets(self) -> bool {
+        matches!(self, Weather::Rain)
+    }
+}
+
+/// The tools' levels: 0 plain, 1 copper, 2 iron, 3 gold, 4 ember.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, Default)]
+pub struct ToolLevels {
+    pub hoe: u8,
+    pub can: u8,
+    pub axe: u8,
+    pub pick: u8,
+    pub scythe: u8,
+    pub sword: u8,
+    pub rod: u8,
+}
+
+impl ToolLevels {
+    pub fn of(&self, t: Item) -> u8 {
+        match t {
+            Item::Hoe => self.hoe,
+            Item::WateringCan => self.can,
+            Item::Axe => self.axe,
+            Item::Pickaxe => self.pick,
+            Item::Scythe => self.scythe,
+            Item::Sword => self.sword,
+            Item::FishingRod => self.rod,
+            _ => 0,
+        }
+    }
+    pub fn of_mut(&mut self, t: Item) -> Option<&mut u8> {
+        Some(match t {
+            Item::Hoe => &mut self.hoe,
+            Item::WateringCan => &mut self.can,
+            Item::Axe => &mut self.axe,
+            Item::Pickaxe => &mut self.pick,
+            Item::Scythe => &mut self.scythe,
+            Item::Sword => &mut self.sword,
+            Item::FishingRod => &mut self.rod,
+            _ => return None,
+        })
+    }
+}
+
+pub fn tool_level_name(l: u8) -> &'static str {
+    ["", "Kupfer-", "Eisen-", "Gold-", "Glut-"][l.min(4) as usize]
+}
+
+/// The backpack: the first ten places are the hotbar.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Inventory {
+    pub slots: Vec<Option<Stack>>,
+}
+
+impl Default for Inventory {
+    fn default() -> Self {
+        Inventory { slots: vec![None; BACKPACK] }
+    }
+}
+
+impl Inventory {
+    pub fn count(&self, item: Item) -> u32 {
+        self.slots.iter().flatten().filter(|s| s.item == item).map(|s| s.count).sum()
+    }
+    pub fn has(&self, item: Item, n: u32) -> bool {
+        self.count(item) >= n
+    }
+    /// How many of these would fit.
+    pub fn room_for(&self, st: Stack) -> u32 {
+        let max = st.item.stack();
+        let mut room = 0;
+        for s in &self.slots {
+            match s {
+                None => room += max,
+                Some(s) if s.item == st.item && s.q == st.q => room += max.saturating_sub(s.count),
+                _ => {}
+            }
+        }
+        room
+    }
+    /// Put as many as fit in; return what is left over.
+    pub fn add(&mut self, mut st: Stack) -> u32 {
+        let max = st.item.stack();
+        for s in self.slots.iter_mut().flatten() {
+            if st.count == 0 {
+                break;
+            }
+            if s.item == st.item && s.q == st.q && s.count < max {
+                let n = (max - s.count).min(st.count);
+                s.count += n;
+                st.count -= n;
+            }
+        }
+        for s in self.slots.iter_mut() {
+            if st.count == 0 {
+                break;
+            }
+            if s.is_none() {
+                let n = max.min(st.count);
+                *s = Some(Stack { item: st.item, count: n, q: st.q });
+                st.count -= n;
+            }
+        }
+        st.count
+    }
+    /// Take this many (of any quality), lowest quality first; false (and nothing taken) if there are not enough.
+    pub fn take(&mut self, item: Item, mut n: u32) -> bool {
+        if !self.has(item, n) {
+            return false;
+        }
+        for q in 0..3u8 {
+            for s in self.slots.iter_mut() {
+                if n == 0 {
+                    return true;
+                }
+                if let Some(st) = s {
+                    if st.item == item && st.q == q {
+                        let k = st.count.min(n);
+                        st.count -= k;
+                        n -= k;
+                        if st.count == 0 {
+                            *s = None;
+                        }
+                    }
+                }
+            }
+        }
+        n == 0
+    }
+    pub fn take_slot(&mut self, slot: usize, n: u32) -> Option<Stack> {
+        let s = self.slots.get_mut(slot)?;
+        let st = (*s)?;
+        let k = st.count.min(n);
+        if k == 0 {
+            return None;
+        }
+        if st.count == k {
+            *s = None;
+        } else if let Some(x) = s {
+            x.count -= k;
+        }
+        Some(Stack { item: st.item, count: k, q: st.q })
+    }
+    pub fn swap(&mut self, a: usize, b: usize) {
+        if a < self.slots.len() && b < self.slots.len() {
+            self.slots.swap(a, b);
+        }
+    }
+}
+
+/// What the player has done, for the stats and the morning's letter.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, Default)]
+pub struct Stats {
+    pub earned: u64,
+    pub harvested: u32,
+    pub shipped: u32,
+    pub tilled: u32,
+    pub steps: u32,
+}
+
+/// The whole game, as it is saved.
+#[derive(Resource, Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Game {
+    pub version: u32,
+    pub seed: u64,
+    pub name: String,
+    pub farm_name: String,
+    /// which figure the player is (see `models::PLAYER_LOOKS`)
+    pub look: u8,
+    /// days since the first morning (0: the first of spring, year 1)
+    pub day: u32,
+    /// minutes since midnight
+    pub clock: u32,
+    pub weather: Weather,
+    pub weather_tomorrow: Weather,
+    pub money: u64,
+    pub energy: f32,
+    pub max_energy: f32,
+    pub health: f32,
+    pub max_health: f32,
+    pub inv: Inventory,
+    pub selected: usize,
+    pub tools: ToolLevels,
+    /// water left in the can
+    pub water: u32,
+    pub farm: Farm,
+    /// in the shipping bin, sold over night
+    pub bin: Vec<Stack>,
+    pub skills: Skills,
+    pub stats: Stats,
+    /// what the bin brought last night (for the morning's report)
+    pub last_sale: u64,
+    /// the player slept in their bed (or fainted) and the morning report is still to be shown
+    #[serde(default)]
+    pub report_pending: bool,
+}
+
+/// Something the player wants to do.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Cmd {
+    /// choose a place of the hotbar
+    Select(usize),
+    /// use what is in the hand on this tile of the farm: a tool, a seed, a thing to set down, food is eaten
+    UseOn(Tile),
+    /// eat what is in the hand
+    Eat,
+    /// harvest the ripe crop on this tile, or take what lies on it
+    Harvest(Tile),
+    /// fill the watering can (standing at water)
+    Refill,
+    /// put this many of this backpack place in the shipping bin
+    Ship { slot: usize, count: u32 },
+    /// take the last thing put in the bin back out
+    Unship,
+    /// move a backpack place to another
+    Swap(usize, usize),
+    /// time passes (minutes)
+    Tick(u32),
+    /// go to bed: the day ends
+    Sleep,
+    /// take this found thing (forage in the wild, a drop)
+    Pick(Item, u32),
+    /// spend this much energy (wild work done elsewhere: a tree in the forest, a rock in the mine)
+    Tire(f32),
+}
+
+/// What happened.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Ev {
+    Got(Stack),
+    /// it did not fit: it lies on the ground (or is lost)
+    Dropped(Stack),
+    Money(i64),
+    Xp(Skill, u32),
+    LevelUp(Skill, u8),
+    Tilled(Tile),
+    Watered(Tile),
+    Planted(Tile, CropId),
+    Harvested(Tile, Item),
+    Hit { tile: Tile, broken: bool },
+    Placed(Tile, Item),
+    Ate(Item, i32),
+    Refilled,
+    Shipped(Stack),
+    Slept,
+    Fainted,
+    Swing(Item),
+    Note(String),
+}
+
+/// Why it could not be done (shown to the player).
+#[derive(Clone, PartialEq, Debug)]
+pub struct No(pub String);
+
+fn no<T>(s: impl Into<String>) -> Result<T, No> {
+    Err(No(s.into()))
+}
+
+impl Game {
+    pub fn new(seed: u64, name: &str, farm_name: &str, look: u8) -> Game {
+        let mut inv = Inventory::default();
+        for (i, it) in [Item::Hoe, Item::WateringCan, Item::Axe, Item::Pickaxe, Item::Scythe].into_iter().enumerate() {
+            inv.slots[i] = Some(Stack::new(it, 1));
+        }
+        inv.slots[5] = Some(Stack::new(Item::TurnipSeeds, 15));
+        let mut g = Game {
+            version: SAVE_VERSION,
+            seed,
+            name: name.into(),
+            farm_name: farm_name.into(),
+            look,
+            day: 0,
+            clock: DAY_START,
+            weather: Weather::Sun,
+            weather_tomorrow: Weather::Sun,
+            money: tuning::START_MONEY,
+            energy: tuning::START_ENERGY,
+            max_energy: tuning::START_ENERGY,
+            health: 100.0,
+            max_health: 100.0,
+            inv,
+            selected: 0,
+            tools: ToolLevels::default(),
+            water: 0,
+            farm: Farm::new(seed),
+            bin: Vec::new(),
+            skills: Skills::default(),
+            stats: Stats::default(),
+            last_sale: 0,
+            report_pending: false,
+        };
+        g.water = g.can_capacity();
+        g
+    }
+
+    pub fn season(&self) -> Season {
+        Season::of_day(self.day)
+    }
+    pub fn day_of_season(&self) -> u32 {
+        self.day % DAYS_PER_SEASON + 1
+    }
+    pub fn year(&self) -> u32 {
+        self.day / (DAYS_PER_SEASON * 4) + 1
+    }
+    pub fn weekday(&self) -> &'static str {
+        ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"][(self.day % 7) as usize]
+    }
+    pub fn date_text(&self) -> String {
+        format!("{}, {}. {}", self.weekday(), self.day_of_season(), self.season().name())
+    }
+    pub fn clock_text(&self) -> String {
+        let h = (self.clock / 60) % 24;
+        let m = self.clock % 60 / 10 * 10;
+        format!("{h:02}:{m:02}")
+    }
+    pub fn hour(&self) -> f32 {
+        self.clock as f32 / 60.0
+    }
+    pub fn in_hand(&self) -> Option<Stack> {
+        self.inv.slots.get(self.selected).copied().flatten()
+    }
+    pub fn can_capacity(&self) -> u32 {
+        tuning::CAN_CAPACITY[self.tools.can.min(4) as usize]
+    }
+    fn rng(&self, salt: u64) -> Rng {
+        Rng::new(self.seed ^ (self.day as u64).wrapping_mul(0x9E37_79B9) ^ salt.wrapping_mul(0x85EB_CA6B) ^ self.clock as u64)
+    }
+
+    /// Give the player something; what does not fit is dropped (reported).
+    fn give(&mut self, st: Stack, ev: &mut Vec<Ev>) {
+        let left = self.inv.add(st);
+        let got = st.count - left;
+        if got > 0 {
+            ev.push(Ev::Got(Stack { count: got, ..st }));
+        }
+        if left > 0 {
+            ev.push(Ev::Dropped(Stack { count: left, ..st }));
+        }
+    }
+
+    fn xp(&mut self, s: Skill, n: u32, ev: &mut Vec<Ev>) {
+        ev.push(Ev::Xp(s, n));
+        if let Some(l) = self.skills.add(s, n) {
+            ev.push(Ev::LevelUp(s, l));
+            // (each level makes the player a little hardier)
+            self.max_energy += 5.0;
+            self.max_health += 3.0;
+        }
+    }
+
+    /// Spend energy on work; refused when none is left.
+    fn tire(&mut self, cost: f32) -> Result<(), No> {
+        if self.energy <= 0.0 {
+            return no("Du bist zu erschöpft. Iss etwas oder geh schlafen.");
+        }
+        self.energy = (self.energy - cost).max(0.0);
+        Ok(())
+    }
+
+    fn tool_cost(&self, tool: Item, skill: Skill) -> f32 {
+        let lvl = self.skills.level(skill) as f32;
+        (tuning::TOOL_ENERGY - lvl * 0.1 - self.tools.of(tool) as f32 * 0.15).max(0.5)
+    }
+
+    /// Do it, or say why not.
+    pub fn apply(&mut self, cmd: Cmd) -> Result<Vec<Ev>, No> {
+        let mut ev = Vec::new();
+        match cmd {
+            Cmd::Select(i) => {
+                if i >= HOTBAR {
+                    return no("Diesen Platz gibt es nicht.");
+                }
+                self.selected = i;
+            }
+            Cmd::Swap(a, b) => {
+                if a >= BACKPACK || b >= BACKPACK {
+                    return no("Diesen Platz gibt es nicht.");
+                }
+                self.inv.swap(a, b);
+            }
+            Cmd::Tick(m) => {
+                self.clock += m;
+                if self.clock >= DAY_END {
+                    self.clock = DAY_END;
+                    ev.push(Ev::Fainted);
+                    let lost = (self.money / 10).min(1000);
+                    self.money -= lost;
+                    if lost > 0 {
+                        ev.push(Ev::Money(-(lost as i64)));
+                    }
+                    ev.push(Ev::Note("Du bist vor Müdigkeit umgefallen. Jemand hat dich nach Hause gebracht.".into()));
+                    self.end_day(&mut ev, true);
+                }
+            }
+            Cmd::Sleep => {
+                ev.push(Ev::Slept);
+                self.end_day(&mut ev, false);
+            }
+            Cmd::Eat => {
+                let Some(st) = self.in_hand() else { return no("Du hast nichts in der Hand.") };
+                let e = st.item.def().energy;
+                if e <= 0 {
+                    return no(format!("{} kann man nicht essen.", st.item.name()));
+                }
+                if self.energy >= self.max_energy && self.health >= self.max_health {
+                    return no("Du bist satt.");
+                }
+                self.inv.take_slot(self.selected, 1);
+                self.energy = (self.energy + e as f32).min(self.max_energy);
+                self.health = (self.health + e as f32 * 0.45).min(self.max_health);
+                ev.push(Ev::Ate(st.item, e));
+            }
+            Cmd::Refill => {
+                if self.in_hand().map(|s| s.item) != Some(Item::WateringCan) && !self.inv.has(Item::WateringCan, 1) {
+                    return no("Du hast keine Gießkanne.");
+                }
+                if self.water >= self.can_capacity() {
+                    return no("Die Gießkanne ist schon voll.");
+                }
+                self.water = self.can_capacity();
+                ev.push(Ev::Refilled);
+            }
+            Cmd::Ship { slot, count } => {
+                let Some(st) = self.inv.slots.get(slot).copied().flatten() else { return no("Da ist nichts.") };
+                if !st.item.sellable() {
+                    return no(format!("{} lässt sich nicht verkaufen.", st.item.name()));
+                }
+                let st = self.inv.take_slot(slot, count.max(1)).expect("slot");
+                match self.bin.last_mut() {
+                    Some(last) if last.item == st.item && last.q == st.q => last.count += st.count,
+                    _ => self.bin.push(st),
+                }
+                ev.push(Ev::Shipped(st));
+            }
+            Cmd::Unship => {
+                let Some(st) = self.bin.pop() else { return no("Die Kiste ist leer.") };
+                let left = self.inv.add(st);
+                if left > 0 {
+                    self.bin.push(Stack { count: left, ..st });
+                    if left == st.count {
+                        return no("Kein Platz im Rucksack.");
+                    }
+                }
+                ev.push(Ev::Got(Stack { count: st.count - left, ..st }));
+            }
+            Cmd::Pick(item, n) => {
+                if self.inv.room_for(Stack::new(item, n)) == 0 {
+                    return no("Dein Rucksack ist voll.");
+                }
+                self.give(Stack::new(item, n), &mut ev);
+                if item.cat() == Cat::Forage {
+                    self.xp(Skill::Foraging, 7, &mut ev);
+                }
+            }
+            Cmd::Tire(e) => {
+                self.tire(e)?;
+            }
+            Cmd::Harvest(t) => self.harvest(t, &mut ev)?,
+            Cmd::UseOn(t) => self.use_on(t, &mut ev)?,
+        }
+        Ok(ev)
+    }
+
+    fn harvest(&mut self, t: Tile, ev: &mut Vec<Ev>) -> Result<(), No> {
+        let ripe = self.farm.soil.get(&t).and_then(|s| s.crop).filter(|c| c.ripe());
+        let Some(c) = ripe else {
+            if let Some(Obj::Forage(item)) = self.farm.objs.get(&t).copied() {
+                if self.inv.room_for(Stack::new(item, 1)) == 0 {
+                    return no("Dein Rucksack ist voll.");
+                }
+                self.farm.objs.remove(&t);
+                self.give(Stack::new(item, 1), ev);
+                self.xp(Skill::Foraging, 7, ev);
+                return Ok(());
+            }
+            return no("Hier ist nichts zu ernten.");
+        };
+        let d = c.id.def();
+        if c.id == CropId::Wheat && self.in_hand().map(|s| s.item) != Some(Item::Scythe) {
+            // (wheat is cut with the sickle, but by hand it is fine too)
+        }
+        let q = {
+            let mut r = self.rng(t.0 as u64 * 977 + t.1 as u64);
+            let lvl = self.skills.level(Skill::Farming) as f32;
+            let fert = self.farm.soil.get(&t).is_some_and(|s| s.fert);
+            let gold = 0.02 + lvl * 0.012 + if fert { 0.08 } else { 0.0 };
+            let silver = 0.1 + lvl * 0.03 + if fert { 0.15 } else { 0.0 };
+            let x = r.f();
+            if x < gold {
+                2
+            } else if x < gold + silver {
+                1
+            } else {
+                0
+            }
+        };
+        let st = Stack { item: d.harvest, count: d.yield_n, q };
+        if self.inv.room_for(st) < st.count {
+            return no("Dein Rucksack ist voll.");
+        }
+        self.give(st, ev);
+        ev.push(Ev::Harvested(t, d.harvest));
+        self.stats.harvested += st.count;
+        let soil = self.farm.soil.get_mut(&t).expect("soil");
+        if d.regrow > 0 {
+            if let Some(cr) = soil.crop.as_mut() {
+                cr.regrow_wait = d.regrow;
+                cr.harvests += 1;
+            }
+        } else {
+            soil.crop = None;
+        }
+        let xp = (d.harvest.def().sell as f32).sqrt() as u32 + 2;
+        self.xp(Skill::Farming, xp, ev);
+        Ok(())
+    }
+
+    fn use_on(&mut self, t: Tile, ev: &mut Vec<Ev>) -> Result<(), No> {
+        let Some(hand) = self.in_hand() else { return no("Du hast nichts in der Hand.") };
+        if !farm::on_farm(t) {
+            return no("Das geht nur auf deinem Hof.");
+        }
+        let item = hand.item;
+        match item {
+            Item::Hoe => {
+                if self.farm.objs.contains_key(&t) {
+                    return no("Da liegt etwas im Weg.");
+                }
+                if self.farm.soil.contains_key(&t) {
+                    return no("Das ist schon Ackerboden.");
+                }
+                if !self.farm.tillable(t) {
+                    return no("Hier lässt sich nicht hacken.");
+                }
+                self.tire(self.tool_cost(item, Skill::Farming))?;
+                ev.push(Ev::Swing(item));
+                self.farm.soil.insert(t, Soil { watered: self.weather.wets(), crop: None, fert: false });
+                self.stats.tilled += 1;
+                ev.push(Ev::Tilled(t));
+                // (a better hoe tills the row ahead as well)
+                Ok(())
+            }
+            Item::WateringCan => {
+                if self.water == 0 {
+                    return no("Die Gießkanne ist leer. Fülle sie am Teich auf.");
+                }
+                let Some(soil) = self.farm.soil.get_mut(&t) else { return no("Hier gibt es nichts zu gießen.") };
+                if soil.watered {
+                    return no("Schon gegossen.");
+                }
+                soil.watered = true;
+                self.water -= 1;
+                self.tire(self.tool_cost(item, Skill::Farming) * 0.75)?;
+                ev.push(Ev::Swing(item));
+                ev.push(Ev::Watered(t));
+                Ok(())
+            }
+            Item::Axe | Item::Pickaxe | Item::Scythe | Item::Sword => self.hit(t, item, ev),
+            _ if item.crop().is_some() => {
+                let c = item.crop().expect("crop");
+                let season = self.season();
+                let Some(soil) = self.farm.soil.get_mut(&t) else { return no("Säen geht nur auf gehacktem Boden.") };
+                if soil.crop.is_some() {
+                    return no("Hier wächst schon etwas.");
+                }
+                if !c.grows_in(season) {
+                    return no(format!("{} wächst nicht im {}.", c.def().name, season.name()));
+                }
+                soil.crop = Some(farm::Crop::new(c));
+                self.inv.take_slot(self.selected, 1);
+                ev.push(Ev::Planted(t, c));
+                self.xp(Skill::Farming, 1, ev);
+                Ok(())
+            }
+            Item::Fertilizer => {
+                let Some(soil) = self.farm.soil.get_mut(&t) else { return no("Dünger gehört auf gehackten Boden.") };
+                if soil.fert {
+                    return no("Hier ist schon gedüngt.");
+                }
+                soil.fert = true;
+                self.inv.take_slot(self.selected, 1);
+                ev.push(Ev::Placed(t, item));
+                Ok(())
+            }
+            _ if item.cat() == Cat::Machine => {
+                if self.farm.objs.contains_key(&t) || self.farm.soil.get(&t).is_some_and(|s| s.crop.is_some()) {
+                    return no("Hier ist kein Platz.");
+                }
+                if !self.farm.tillable(t) && !matches!(item, Item::WoodPath | Item::StonePath) {
+                    return no("Hier kann man nichts aufstellen.");
+                }
+                self.farm.soil.remove(&t);
+                self.farm.objs.insert(t, Obj::Placed(item));
+                self.inv.take_slot(self.selected, 1);
+                ev.push(Ev::Placed(t, item));
+                Ok(())
+            }
+            _ if item.edible() => {
+                let r = self.apply(Cmd::Eat)?;
+                ev.extend(r);
+                Ok(())
+            }
+            _ => no(format!("Mit {} kann man hier nichts machen.", item.name())),
+        }
+    }
+
+    /// Strike what lies on a tile with a tool.
+    fn hit(&mut self, t: Tile, tool: Item, ev: &mut Vec<Ev>) -> Result<(), No> {
+        let lvl = self.tools.of(tool);
+        let Some(obj) = self.farm.objs.get(&t).copied() else {
+            // (the sickle cuts nothing and costs nothing; the axe and the pick in the empty air cost a little)
+            if matches!(tool, Item::Axe | Item::Pickaxe) {
+                self.tire(self.tool_cost(tool, Skill::Foraging) * 0.5)?;
+            }
+            ev.push(Ev::Swing(tool));
+            // (a pick on bare soil breaks it back to grass)
+            if tool == Item::Pickaxe && self.farm.soil.get(&t).is_some_and(|s| s.crop.is_none()) {
+                self.farm.soil.remove(&t);
+                ev.push(Ev::Hit { tile: t, broken: true });
+            }
+            return Ok(());
+        };
+        let needs = obj.needs();
+        if needs != Some(tool) && !(tool == Item::Sword && obj == Obj::Weed) {
+            return match needs {
+                Some(n) => no(format!("Dafür brauchst du {}.", match n {
+                    Item::Axe => "die Axt",
+                    Item::Pickaxe => "die Spitzhacke",
+                    _ => "die Sichel",
+                })),
+                None => no("Das lässt sich nicht zerschlagen."),
+            };
+        }
+        let skill = if tool == Item::Pickaxe { Skill::Mining } else { Skill::Foraging };
+        if tool != Item::Scythe && tool != Item::Sword {
+            self.tire(self.tool_cost(tool, skill))?;
+        }
+        ev.push(Ev::Swing(tool));
+        let power = 1 + lvl as u32;
+        let (broken, left) = match obj {
+            Obj::Stump(hp) | Obj::Boulder(hp) | Obj::Tree(hp, _) => {
+                if obj.min_level() > lvl {
+                    ev.push(Ev::Hit { tile: t, broken: false });
+                    return no(format!("Zu hart. Dafür brauchst du eine bessere {}.", if tool == Item::Axe { "Axt" } else { "Spitzhacke" }));
+                }
+                let hp = hp.saturating_sub(power);
+                (hp == 0, hp)
+            }
+            _ => (true, 0),
+        };
+        if !broken {
+            match self.farm.objs.get_mut(&t) {
+                Some(Obj::Stump(h)) | Some(Obj::Boulder(h)) | Some(Obj::Tree(h, _)) => *h = left,
+                _ => {}
+            }
+            ev.push(Ev::Hit { tile: t, broken: false });
+            return Ok(());
+        }
+        self.farm.objs.remove(&t);
+        ev.push(Ev::Hit { tile: t, broken: true });
+        let mut r = self.rng(t.0 as u64 * 131 + t.1 as u64 * 7);
+        let drops: Vec<Stack> = match obj {
+            Obj::Weed => {
+                let mut v = vec![Stack::new(Item::Fiber, 1)];
+                if r.chance(0.05) {
+                    v.push(Stack::new(Item::WheatSeeds, 1));
+                }
+                v
+            }
+            Obj::Twig => vec![Stack::new(Item::Wood, 1 + r.int(0, 1) as u32)],
+            Obj::Stone => {
+                let mut v = vec![Stack::new(Item::Stone, 1 + r.int(0, 1) as u32)];
+                if r.chance(0.08) {
+                    v.push(Stack::new(Item::CopperOre, 1));
+                }
+                v
+            }
+            Obj::Stump(_) => vec![Stack::new(Item::Hardwood, 2), Stack::new(Item::Wood, 2)],
+            Obj::Boulder(_) => vec![Stack::new(Item::Stone, 10), Stack::new(Item::Coal, r.int(0, 1) as u32)],
+            Obj::Tree(_, _) => {
+                let mut v = vec![Stack::new(Item::Wood, 10 + r.int(0, 4) as u32), Stack::new(Item::Sap, 1 + r.int(0, 2) as u32)];
+                if r.chance(0.5) {
+                    v.push(Stack::new(Item::Hardwood, 1));
+                }
+                // (a stump stays behind)
+                self.farm.objs.insert(t, Obj::Stump(tuning::STUMP_HP));
+                v
+            }
+            Obj::Forage(i) => vec![Stack::new(i, 1)],
+            Obj::Placed(i) => vec![Stack::new(i, 1)],
+        };
+        for d in drops.into_iter().filter(|d| d.count > 0) {
+            self.give(d, ev);
+        }
+        let xp = match obj {
+            Obj::Tree(..) => 12,
+            Obj::Stump(_) | Obj::Boulder(_) => 8,
+            Obj::Weed => 1,
+            _ => 2,
+        };
+        self.xp(skill, xp, ev);
+        Ok(())
+    }
+
+    /// The night: the bin is sold, the fields grow, the weather turns, a new morning.
+    fn end_day(&mut self, ev: &mut Vec<Ev>, fainted: bool) {
+        // sell what is in the bin
+        let sale: u64 = self.bin.iter().map(|s| s.price() as u64 * s.count as u64).sum();
+        self.stats.shipped += self.bin.iter().map(|s| s.count).sum::<u32>();
+        self.bin.clear();
+        self.money += sale;
+        self.stats.earned += sale;
+        self.last_sale = sale;
+        if sale > 0 {
+            ev.push(Ev::Money(sale as i64));
+        }
+        // the next day
+        let late = self.clock > 24 * 60;
+        self.day += 1;
+        self.weather = self.weather_tomorrow;
+        let season = self.season();
+        let mut r = self.rng(0xDA7);
+        self.weather_tomorrow = match season {
+            Season::Winter => {
+                if r.chance(0.3) {
+                    Weather::Snow
+                } else {
+                    Weather::Sun
+                }
+            }
+            Season::Summer => {
+                if r.chance(0.12) {
+                    Weather::Rain
+                } else {
+                    Weather::Sun
+                }
+            }
+            _ => {
+                if r.chance(0.22) {
+                    Weather::Rain
+                } else {
+                    Weather::Sun
+                }
+            }
+        };
+        // (the first day of a season is always fair)
+        if self.day_of_season() == DAYS_PER_SEASON {
+            self.weather_tomorrow = Weather::Sun;
+        }
+        self.farm.night(self.day, season, self.weather, self.seed);
+        self.clock = DAY_START;
+        let rest = if fainted {
+            0.5
+        } else if late {
+            0.75
+        } else {
+            1.0
+        };
+        // (a night in bed fills the energy up; a short one or fainting only partly)
+        self.energy = self.max_energy * rest;
+        self.health = self.max_health;
+        self.water = self.water.max(0);
+        self.report_pending = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fresh() -> Game {
+        Game::new(7, "Test", "Testhof", 0)
+    }
+
+    fn clear_tile(g: &mut Game) -> Tile {
+        // a tile near the house that is free
+        for y in 10..60 {
+            for x in 30..80 {
+                let t = (x, y);
+                if g.farm.tillable(t) && !g.farm.objs.contains_key(&t) {
+                    return t;
+                }
+            }
+        }
+        panic!("no free tile");
+    }
+
+    #[test]
+    fn till_sow_water_and_harvest_a_turnip() {
+        let mut g = fresh();
+        let t = clear_tile(&mut g);
+        g.apply(Cmd::Select(0)).unwrap();
+        let ev = g.apply(Cmd::UseOn(t)).unwrap();
+        assert!(ev.contains(&Ev::Tilled(t)));
+        g.apply(Cmd::Select(5)).unwrap();
+        assert!(g.apply(Cmd::UseOn(t)).unwrap().contains(&Ev::Planted(t, CropId::Turnip)));
+        assert_eq!(g.inv.count(Item::TurnipSeeds), 14);
+        for _ in 0..4 {
+            g.apply(Cmd::Select(1)).unwrap();
+            g.apply(Cmd::UseOn(t)).unwrap();
+            assert!(g.apply(Cmd::Harvest(t)).is_err(), "not ripe yet");
+            g.weather_tomorrow = Weather::Sun;
+            g.apply(Cmd::Sleep).unwrap();
+        }
+        let ev = g.apply(Cmd::Harvest(t)).unwrap();
+        assert!(ev.iter().any(|e| matches!(e, Ev::Harvested(_, Item::Turnip))));
+        assert_eq!(g.inv.count(Item::Turnip), 1);
+        assert!(g.farm.soil[&t].crop.is_none());
+    }
+
+    #[test]
+    fn unwatered_crops_do_not_grow() {
+        let mut g = fresh();
+        let t = clear_tile(&mut g);
+        g.apply(Cmd::UseOn(t)).unwrap();
+        g.apply(Cmd::Select(5)).unwrap();
+        g.apply(Cmd::UseOn(t)).unwrap();
+        g.weather_tomorrow = Weather::Sun;
+        g.apply(Cmd::Sleep).unwrap();
+        assert_eq!(g.farm.soil[&t].crop.unwrap().age, 0);
+    }
+
+    #[test]
+    fn shipping_pays_over_night() {
+        let mut g = fresh();
+        g.inv.slots[9] = Some(Stack::new(Item::Turnip, 3));
+        let before = g.money;
+        g.apply(Cmd::Ship { slot: 9, count: 3 }).unwrap();
+        assert!(g.inv.slots[9].is_none());
+        assert_eq!(g.money, before);
+        g.apply(Cmd::Sleep).unwrap();
+        assert_eq!(g.money, before + 3 * Item::Turnip.def().sell as u64);
+        assert!(g.apply(Cmd::Ship { slot: 0, count: 1 }).is_err(), "a hoe cannot be sold");
+    }
+
+    #[test]
+    fn energy_runs_out_and_sleep_restores_it() {
+        let mut g = fresh();
+        g.energy = 1.0;
+        let t = clear_tile(&mut g);
+        g.apply(Cmd::UseOn(t)).unwrap();
+        assert_eq!(g.energy, 0.0);
+        let t2 = (t.0 + 1, t.1);
+        assert!(g.apply(Cmd::UseOn(t2)).is_err());
+        g.apply(Cmd::Sleep).unwrap();
+        assert_eq!(g.energy, g.max_energy);
+    }
+
+    #[test]
+    fn staying_up_until_two_faints() {
+        let mut g = fresh();
+        let day = g.day;
+        let ev = g.apply(Cmd::Tick(DAY_END - DAY_START)).unwrap();
+        assert!(ev.contains(&Ev::Fainted));
+        assert_eq!(g.day, day + 1);
+        assert_eq!(g.clock, DAY_START);
+        assert!(g.energy < g.max_energy);
+    }
+
+    #[test]
+    fn crops_wither_when_the_season_ends() {
+        let mut g = fresh();
+        let t = clear_tile(&mut g);
+        g.apply(Cmd::UseOn(t)).unwrap();
+        g.apply(Cmd::Select(5)).unwrap();
+        g.day = DAYS_PER_SEASON - 1;
+        g.apply(Cmd::UseOn(t)).unwrap();
+        g.apply(Cmd::Sleep).unwrap();
+        assert!(g.farm.soil[&t].crop.unwrap().dead, "a spring crop dies in summer");
+        assert!(g.apply(Cmd::Select(5)).is_ok());
+    }
+
+    #[test]
+    fn clearing_the_farm_gives_wood_and_stone() {
+        let mut g = fresh();
+        let twig = *g.farm.objs.iter().find(|(_, o)| **o == Obj::Twig).unwrap().0;
+        let stone = *g.farm.objs.iter().find(|(_, o)| **o == Obj::Stone).unwrap().0;
+        g.apply(Cmd::Select(2)).unwrap();
+        g.apply(Cmd::UseOn(twig)).unwrap();
+        assert!(g.inv.count(Item::Wood) >= 1);
+        assert!(g.apply(Cmd::UseOn(stone)).is_err(), "the axe does not break stones");
+        g.apply(Cmd::Select(3)).unwrap();
+        g.apply(Cmd::UseOn(stone)).unwrap();
+        assert!(g.inv.count(Item::Stone) >= 1);
+    }
+
+    #[test]
+    fn a_tree_takes_many_blows_and_leaves_a_stump() {
+        let mut g = fresh();
+        let t = *g.farm.objs.iter().find(|(_, o)| matches!(o, Obj::Tree(..))).unwrap().0;
+        g.apply(Cmd::Select(2)).unwrap();
+        let mut n = 0;
+        while matches!(g.farm.objs.get(&t), Some(Obj::Tree(..))) {
+            g.apply(Cmd::UseOn(t)).unwrap();
+            n += 1;
+            assert!(n < 50);
+        }
+        assert!(n >= 5);
+        assert!(matches!(g.farm.objs.get(&t), Some(Obj::Stump(_))));
+        assert!(g.inv.count(Item::Wood) >= 10);
+    }
+
+    #[test]
+    fn the_game_saves_and_loads_unchanged() {
+        let mut g = fresh();
+        let t = clear_tile(&mut g);
+        g.apply(Cmd::UseOn(t)).unwrap();
+        let s = serde_json::to_string(&g).unwrap();
+        let back: Game = serde_json::from_str(&s).unwrap();
+        assert_eq!(g, back);
+    }
+
+    #[test]
+    fn the_same_seed_makes_the_same_farm() {
+        assert_eq!(Game::new(42, "a", "b", 0).farm, Game::new(42, "a", "b", 0).farm);
+        assert_ne!(Game::new(42, "a", "b", 0).farm, Game::new(43, "a", "b", 0).farm);
+    }
+
+    #[test]
+    fn the_backpack_stacks_and_overflows() {
+        let mut inv = Inventory::default();
+        assert_eq!(inv.add(Stack::new(Item::Stone, 150)), 0);
+        assert_eq!(inv.count(Item::Stone), 150);
+        assert_eq!(inv.slots.iter().flatten().count(), 2);
+        let full = inv.add(Stack::new(Item::Wood, 99 * 40));
+        assert_eq!(full, 99 * 40 - 99 * 28);
+        assert!(inv.take(Item::Stone, 120));
+        assert!(!inv.take(Item::Stone, 31));
+        assert_eq!(inv.count(Item::Stone), 30);
+    }
+}

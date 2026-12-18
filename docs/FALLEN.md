@@ -1,0 +1,9 @@
+# Fallen
+
+Was eine Runde Fixes gekostet hat, und die Regel, die es verhindert.
+
+- **Wasserspiegel ist überall y = 0.** Ein Teich auf dem Hof muss tiefer als 0 liegen und der Hof selbst höher (Hof ≈ 1,9 m, Teichboden −2,2 m, Dorfplateau 4,2 m). Gelände nie unter 0 absenken, wo kein Wasser sein soll.
+- **Shader kennen die Weltgröße.** `maps.wesl`, `air.wesl`, `actor.wesl` tragen die halbe Kartenbreite (1216) als Zahl. Der Test `shaders_know_the_size_of_the_world` prüft das; bei einer Größenänderung alle drei anpassen.
+- **Headless starten:** Der Bot braucht `BEVY_ASSET_ROOT` auf den Repo-Ordner, sonst sucht Bevy die Assets neben der Binärdatei (`tools/autotest.sh` setzt es). Unter Linux braucht der Bau `libwayland-dev libxkbcommon-dev libudev-dev libasound2-dev`, zum Starten `libxkbcommon-x11-0`.
+- **Regen gießt.** Tests, die Gießen prüfen, setzen `weather_tomorrow = Sun` vor dem Schlafen, sonst ist das Feld am Morgen schon nass.
+- **KayKit-Häuser:** Tür liegt auf +z; Drehung `face.x.atan2(face.y)`.
