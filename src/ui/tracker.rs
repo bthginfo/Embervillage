@@ -42,6 +42,8 @@ struct Mark;
 #[derive(Resource, Default)]
 struct Shown {
     obj: Option<Objective>,
+    /// worked out once (the game has not changed since)
+    fresh: bool,
     flash: f32,
     at: Option<Vec2>,
 }
@@ -150,7 +152,9 @@ fn update(
             t.0 = s.to_string();
         }
     };
-    let obj = game.objective();
+    // (the goal is worked out anew only when something happened in the game)
+    let obj = if game.is_changed() || !shown.fresh { game.objective() } else { shown.obj.clone() };
+    shown.fresh = true;
     let touch = controls.device == Device::Touch || crate::platform::is_phone();
     if obj != shown.obj {
         // (a new goal, not just a step further: the board calls for a look)
@@ -193,8 +197,11 @@ fn update(
             n.top = top;
         }
         let k = shown.flash;
-        tf.scale = Vec2::splat(1.0 + 0.06 * (k * std::f32::consts::PI).sin());
-        *rim = BorderColor::all(HONEY.mix(&HONEY_HI, k).with_alpha(0.8 + 0.2 * k));
+        let sc = Vec2::splat(1.0 + 0.06 * (k * std::f32::consts::PI).sin());
+        if tf.scale != sc {
+            tf.scale = sc;
+            *rim = BorderColor::all(HONEY.mix(&HONEY_HI, k).with_alpha(0.8 + 0.2 * k));
+        }
     }
     // ---- the way there
     let at = obj.as_ref().and_then(|o| place(&game, o.target, out.as_deref(), door.as_deref(), &people));

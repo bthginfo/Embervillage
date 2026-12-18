@@ -28,8 +28,6 @@ impl Sfx {
 #[derive(Resource, Default)]
 pub struct SoundBank {
     sfx: HashMap<&'static str, Handle<AudioSource>>,
-    music: HashMap<&'static str, Handle<AudioSource>>,
-    ambient: HashMap<&'static str, Handle<AudioSource>>,
 }
 
 const SFX_IDS: &[&str] = &[
@@ -42,12 +40,6 @@ const AMBIENT_IDS: &[&str] = &["amb_meadow", "amb_forest", "amb_town", "amb_fros
 fn load_sounds(mut bank: ResMut<SoundBank>, server: Res<AssetServer>) {
     for id in SFX_IDS {
         bank.sfx.insert(id, server.load(format!("audio/sfx/{id}.ogg")));
-    }
-    for id in MUSIC_IDS {
-        bank.music.insert(id, server.load(format!("audio/music/{id}.ogg")));
-    }
-    for id in AMBIENT_IDS {
-        bank.ambient.insert(id, server.load(format!("audio/ambient/{id}.ogg")));
     }
 }
 
@@ -133,15 +125,16 @@ pub struct MusicState {
     ambient: Option<&'static str>,
 }
 
-fn start_track(commands: &mut Commands, bank: &SoundBank, id: &'static str, ambient: bool) {
-    let h = if ambient { bank.ambient.get(id) } else { bank.music.get(id) };
-    if let Some(h) = h {
-        commands.spawn((AudioPlayer::new(h.clone()), PlaybackSettings { mode: PlaybackMode::Loop, volume: Volume::Linear(0.0), ..default() }, MusicTrack { fade: 0.0, target: 1.0, ambient }));
-    }
+/// Music and the land's sound are read when they are first played (not all at the start: they are the largest
+/// files, and only two play at a time), and given back when their track ends.
+fn start_track(commands: &mut Commands, server: &AssetServer, id: &'static str, ambient: bool) {
+    debug_assert!(if ambient { AMBIENT_IDS.contains(&id) } else { MUSIC_IDS.contains(&id) }, "no such track: {id}");
+    let h: Handle<AudioSource> = server.load(format!("audio/{}/{id}.ogg", if ambient { "ambient" } else { "music" }));
+    commands.spawn((AudioPlayer::new(h), PlaybackSettings { mode: PlaybackMode::Loop, volume: Volume::Linear(0.0), ..default() }, MusicTrack { fade: 0.0, target: 1.0, ambient }));
 }
 
 /// The music of the place (and quiet at night), and the land's own sound.
-fn music_director(mut commands: Commands, bank: Res<SoundBank>, mut state: ResMut<MusicState>, app: Res<State<AppState>>, zone: Option<Res<CurrentZone>>, day: Res<crate::paint::DayLight>, mut tracks: Query<&mut MusicTrack>) {
+fn music_director(mut commands: Commands, server: Res<AssetServer>, mut state: ResMut<MusicState>, app: Res<State<AppState>>, zone: Option<Res<CurrentZone>>, day: Res<crate::paint::DayLight>, mut tracks: Query<&mut MusicTrack>) {
     let (want, amb): (Option<&'static str>, Option<&'static str>) = match app.get() {
         AppState::Boot => return,
         AppState::Title | AppState::CharCreate | AppState::Loading => (Some("title"), None),
@@ -182,7 +175,7 @@ fn music_director(mut commands: Commands, bank: Res<SoundBank>, mut state: ResMu
             }
         }
         if let Some(w) = want {
-            start_track(&mut commands, &bank, w, false);
+            start_track(&mut commands, &server, w, false);
         }
         state.current = want;
     }
@@ -193,7 +186,7 @@ fn music_director(mut commands: Commands, bank: Res<SoundBank>, mut state: ResMu
             }
         }
         if let Some(a) = amb {
-            start_track(&mut commands, &bank, a, true);
+            start_track(&mut commands, &server, a, true);
         }
         state.ambient = amb;
     }
@@ -263,5 +256,21 @@ impl Plugin for AudioPlugin {
             .add_systems(Startup, load_sounds)
             .add_systems(Update, (event_sounds, play_sfx, music_director, fade_tracks, lifecycle).chain())
             .add_systems(Update, footsteps.run_if(in_state(AppState::Playing).and_then(crate::states::sim_running)));
+    }
+}
+
+#[cfg(test)]
+mod file_tests {
+    use super::*;
+
+    /// Sounds are read by name when they are first played: every name must have its file.
+    #[test]
+    fn every_sound_has_its_file() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/audio");
+        for (dir, ids) in [("sfx", SFX_IDS), ("music", MUSIC_IDS), ("ambient", AMBIENT_IDS)] {
+            for id in ids {
+                assert!(root.join(dir).join(format!("{id}.ogg")).is_file(), "missing: audio/{dir}/{id}.ogg");
+            }
+        }
     }
 }

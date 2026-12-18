@@ -208,10 +208,7 @@ pub fn spawn_land<T: Bundle + Clone>(
     // ---------------- the ground
     let ground = ps.ground.add(GroundMat { pd: pd.clone(), height: maps.height.clone(), kind: maps.kind.clone(), zone: maps.zone.clone(), shade: maps.shade.clone() });
     ps.handles.ground.push(ground.clone());
-    for (mut mesh, origin) in terrain::build_chunk_meshes(terrain) {
-        if !inside(Vec2::new(origin.x + 32.0, origin.z + 32.0), 46.0) {
-            continue;
-        }
+    for (mut mesh, origin) in terrain::build_chunk_meshes(terrain, |origin| inside(Vec2::new(origin.x + 32.0, origin.z + 32.0), 46.0)) {
         mesh.remove_attribute(Mesh::ATTRIBUTE_COLOR);
         commands.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(ground.clone()), Transform::from_translation(origin), NotShadowCaster, tag.clone()));
     }

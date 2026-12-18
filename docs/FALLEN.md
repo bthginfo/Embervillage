@@ -8,3 +8,5 @@ Was eine Runde Fixes gekostet hat, und die Regel, die es verhindert.
 - **Regen gießt.** Tests, die Gießen prüfen, setzen `weather_tomorrow = Sun` vor dem Schlafen, sonst ist das Feld am Morgen schon nass.
 - **Zeichen, die die Schrift nicht hat, sind einfach leer.** Bevy hat keinen Ersatz-Font: Ein `♥` oder `☀` im Text erscheint als Lücke, ohne Fehlermeldung. Symbole malen (`ui::icons`), nicht als Zeichen schreiben. Der Test `every_character_in_the_code_is_in_the_fonts` prüft alle Texte in Anführungszeichen gegen die drei Textschriften (Cinzel für Titel hat noch weniger Zeichen: keine Pfeile).
 - **KayKit-Häuser:** Tür liegt auf +z; Drehung `face.x.atan2(face.y)`.
+- **Ungenutzte Dateien wandern in die APK.** Alles unter `assets/` wird eingepackt. Pfade stehen als ganze Zeichenketten im Code (Klänge als Namenslisten in `audio.rs`); was dort nicht vorkommt, gehört gelöscht. Musik wird erst beim Abspielen gelesen: Ein neuer Name braucht seine Datei (Test `every_sound_has_its_file`).
+- **Ein geänderter `Node` legt die ganze Oberfläche neu aus.** Positionen (`left`/`top`) nur schreiben, wenn sie sich geändert haben; Bevy prüft den Wert nicht selbst.

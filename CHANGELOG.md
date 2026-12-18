@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.2 (2026-12-18)
+
+- APK deutlich kleiner: 431 nie benutzte Dateien entfernt (38 MB weniger Inhalt)
+- Schnellerer Start: Musik wird erst gelesen, wenn sie spielt
+- Der Titel baut nur noch den Boden, den man sieht
+- Flüssiger auf Touch: Stick, Namensschilder und Zieltafel arbeiten nur noch, wenn sich etwas ändert
+- Android-Bau mit voller Programm-Optimierung
+
 ## 3.1.1 (2026-12-18)
 
 - Die goldene Zielmarke schwebt nicht mehr über dem eigenen Feld (sie hing am ersten Tag hinter dem Werkzeugnamen)

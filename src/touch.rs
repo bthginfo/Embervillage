@@ -334,18 +334,31 @@ fn touch_visuals(
         if n.display != d {
             n.display = d;
         }
-        n.left = px((origin.x - r) * k);
-        n.top = px((origin.y - r) * k);
-        bg.0 = Color::srgba(0.05, 0.04, 0.12, if active { 0.38 } else if shown { 0.18 } else { 0.0 });
+        // (written only when it moved: a changed node makes the whole UI lay itself out again)
+        let (l, tp) = (px((origin.x - r) * k), px((origin.y - r) * k));
+        if n.left != l || n.top != tp {
+            n.left = l;
+            n.top = tp;
+        }
+        let c = Color::srgba(0.05, 0.04, 0.12, if active { 0.38 } else if shown { 0.18 } else { 0.0 });
+        if bg.0 != c {
+            bg.0 = c;
+        }
     }
     for (mut n, mut bg) in &mut knob {
         let d = if active || shown { Display::Flex } else { Display::None };
         if n.display != d {
             n.display = d;
         }
-        n.left = px((finger.x - 26.0) * k);
-        n.top = px((finger.y - 26.0) * k);
-        bg.0 = Color::srgba(0.98, 0.9, 0.72, if active { 0.75 } else if shown { 0.3 } else { 0.0 });
+        let (l, tp) = (px((finger.x - 26.0) * k), px((finger.y - 26.0) * k));
+        if n.left != l || n.top != tp {
+            n.left = l;
+            n.top = tp;
+        }
+        let c = Color::srgba(0.98, 0.9, 0.72, if active { 0.75 } else if shown { 0.3 } else { 0.0 });
+        if bg.0 != c {
+            bg.0 = c;
+        }
     }
     for (e, mut tf) in &mut btns {
         let s = if st.held.contains(&e) { 0.9 } else { 1.0 };

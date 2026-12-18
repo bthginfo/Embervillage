@@ -435,7 +435,8 @@ pub fn paint_map_images(t: &Terrain) -> (Image, Image, Image) {
 }
 
 /// Build one render mesh per chunk.
-pub fn build_chunk_meshes(t: &Terrain) -> Vec<(Mesh, Vec3)> {
+/// The ground as one mesh per chunk; only the chunks `keep` wants (by their corner) are built at all.
+pub fn build_chunk_meshes(t: &Terrain, keep: impl Fn(Vec3) -> bool) -> Vec<(Mesh, Vec3)> {
     let chunks = (GRID - 1) / CHUNK_CELLS;
     let mut out = Vec::new();
     for cz in 0..chunks {
@@ -446,6 +447,9 @@ pub fn build_chunk_meshes(t: &Terrain) -> Vec<(Mesh, Vec3)> {
             let x0 = cx * CHUNK_CELLS;
             let z0 = cz * CHUNK_CELLS;
             let origin = Vec3::new(x0 as f32 * CELL - WORLD_HALF, 0.0, z0 as f32 * CELL - WORLD_HALF);
+            if !keep(origin) {
+                continue;
+            }
             let side = CHUNK_CELLS + 1;
             // (a chunk wholly under the deep sea is not drawn: the water covers it)
             let mut highest = f32::MIN;

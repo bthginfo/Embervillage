@@ -2,6 +2,13 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v3.1.2 – Technik-Runde
+
+1. Die APK ist deutlich kleiner; das Spiel startet schneller bis zum Titel.
+2. Achte beim Laufen mit dem Touch-Stick im Dorf darauf, ob es flüssiger ist als vorher.
+3. Musik: Beim Wechsel in eine neue Gegend kann das Stück einen Augenblick später einsetzen (es wird erst dann gelesen).
+4. Wenn es auf deinem Handy ruckelt: Menü → Spiel → Qualität „Mittel“ ausprobieren und mir sagen, wie es aussieht und läuft.
+
 ## v3.1 (3.1.1) – Das Glutlicht, geführter Start, Politur
 
 1. Neuen Hof anlegen: Zuerst erzählen vier Seiten, worum es geht (A oder Tippen blättert). Danach steht oben links „Ein Beet anlegen 0/3“.

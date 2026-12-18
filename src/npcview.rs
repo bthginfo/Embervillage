@@ -269,6 +269,15 @@ fn name_tags(
         let near = in_world && v.out && flat(tf.translation).distance(p) < 16.0;
         let pos = near.then(|| camera.world_to_viewport(ctf, tf.translation + Vec3::Y * 2.3).ok()).flatten().map(|sp| sp * to_ui);
         let existing = tags.iter_mut().find(|t| t.1 .0 == v.npc);
+        // (who is out of sight needs no words worked out)
+        if pos.is_none() {
+            if let Some((_, _, mut node, _, _)) = existing
+                && node.display != Display::None
+            {
+                node.display = Display::None;
+            }
+            continue;
+        }
         let b = game.bond(v.npc);
         let fest = game.festival_now().filter(|f| {
             use crate::game::festival::Festival;
@@ -289,9 +298,12 @@ fn name_tags(
         let label = format!("{}{}", v.npc.name(), mark);
         match (existing, pos) {
             (Some((_, _, mut node, mut text, mut col)), Some(sp)) => {
-                node.left = px(sp.x - 60.0);
-                node.top = px(sp.y - 12.0);
-                node.display = Display::Flex;
+                let (l, tp) = (px((sp.x - 60.0).round()), px((sp.y - 12.0).round()));
+                if node.left != l || node.top != tp || node.display != Display::Flex {
+                    node.left = l;
+                    node.top = tp;
+                    node.display = Display::Flex;
+                }
                 if text.0 != label {
                     text.0 = label;
                 }

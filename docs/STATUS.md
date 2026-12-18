@@ -80,10 +80,18 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
   - HUD: Geld zählt hoch und leuchtet kurz grün oder rot, Wetterzeichen (Sonne, Regen, Schnee, Mond), Münz- und Blitzzeichen, gewählter Platz der Leiste hebt sich und leuchtet.
   - Symbole neu gemalt (größer, mit Schatten und Lichtkante): eigene Bilder für Feldfrüchte, Samentüten zeigen ihre Frucht, Wege, Zäune, Geräte, Möbel, Gerichte. Karte im Rucksack mit großem Bild, Wert mit Münze.
   - Spielstand-Version 2: alte Höfe überspringen den ersten Tag; wer die Kiste der Bergleute schon geöffnet hat, bekommt das Glutherz nachgereicht.
+- **v3.1.2** Technik-Runde („grundlegend alles optimieren“)
+  - APK kleiner: 431 Dateien entfernt, die das Spiel nie lädt (Reste aus Emberwake: Musik, Burgen, Verliese, Medaillons). Der Ordner `assets` schrumpft von 84 auf 46 MB.
+  - Schnellerer Start: Musik und Umgebungsklang werden erst gelesen, wenn sie zum ersten Mal spielen (vorher alle 14 Stücke beim Start).
+  - Titelbild baut nur noch den Boden, den man sieht (vorher die ganze Insel, dann weggeworfen).
+  - Weniger Arbeit in jedem Bild: Der Touch-Stick, die Namensschilder und die Zieltafel schreiben nur noch, wenn sich etwas geändert hat (sonst legte sich die ganze Oberfläche jedes Bild neu aus). Das Ziel wird nur neu berechnet, wenn im Spiel etwas geschah.
+  - Android-Bau mit voller Optimierung über das ganze Programm (kleiner, etwas schneller; der Bau dauert länger).
+  - Ein Test prüft, dass jeder Klang seine Datei hat.
 
 ## Offen / bekannt
 
 - Tags `v*` lassen sich aus dieser Umgebung nicht pushen (nur der Arbeitszweig). APKs: Workflow „Android APK“ von Hand starten (Artefakte), oder Tag selbst setzen.
+- Leistung, noch nicht angefasst (aus der Prüfung 3.1.2, würde das Aussehen ändern oder braucht ein Gerät zum Messen): Gras auf „Hoch“ (Handy-Standard) zeichnet rund 2,4 Mio. Eckpunkte, Blätter sind im Shader teuer, Leuchten (Bloom) läuft auf dem Handy mit. In den Einstellungen bringt „Mittel“ deutlich mehr Bilder pro Sekunde.
 - Startbildschirm-Symbole sind noch die von Emberwake.
 - Baumstämme zwischen Kamera und Figur verdecken sie manchmal (Kronen werden ausgeblendet, Häuser ziehen die Kamera heran).
 - Absagen der Läden klingen je nach Ort etwas anders (Zeiten stimmen).
@@ -91,5 +99,5 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
 
 ## Tests
 
-- `cargo test`: 112 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit, gemaltes Herz, jedes Zeichen der Spieltexte ist in den Schriften).
+- `cargo test`: 113 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit, gemaltes Herz, jedes Zeichen der Spieltexte ist in den Schriften).
 - Bots `farm`, `village`, `mine`, `home`, `work`, `friends`, `fest`, `guard`, `story` mit Screenshots geprüft.

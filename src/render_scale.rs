@@ -15,7 +15,8 @@ pub fn render_scale(settings: &Settings) -> f32 {
     if crate::renderpath::CAMERA_FIX.load(std::sync::atomic::Ordering::SeqCst) & crate::renderpath::FIX_DIRECT != 0 {
         return 1.0;
     }
-    if let Some(f) = std::env::var("EMBERVILLAGE_RENDER_SCALE").ok().and_then(|v| v.parse::<f32>().ok()) {
+    static FORCED: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+    if let Some(f) = *FORCED.get_or_init(|| std::env::var("EMBERVILLAGE_RENDER_SCALE").ok().and_then(|v| v.parse::<f32>().ok())) {
         return f.clamp(0.3, 1.0);
     }
     if crate::platform::is_phone() && crate::platform::android_like() {
