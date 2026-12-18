@@ -224,8 +224,8 @@ fn update(
             }
         }
     }
-    // ---- the mark over the place (not over people: they carry their own)
-    let place_mark = at.filter(|_| obj.as_ref().is_some_and(|o| !matches!(o.target, Target::Person(_) | Target::Village)));
+    // ---- the mark over the place (not over people: they carry their own; not over the field at your feet)
+    let place_mark = at.filter(|_| obj.as_ref().is_some_and(|o| !matches!(o.target, Target::Person(_) | Target::Village | Target::Field)));
     for (mut tf, mut vis) in &mut mark {
         let in_world = play.as_ref().is_some_and(|p| *p.get() == crate::states::PlayState::World);
         let show = place_mark.zip(me).filter(|(a, m)| in_world && a.distance(*m) > 6.0 && a.distance(*m) < 220.0);

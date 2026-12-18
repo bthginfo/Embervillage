@@ -2,7 +2,7 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
-## v3.1 – Das Glutlicht, geführter Start, Politur
+## v3.1 (3.1.1) – Das Glutlicht, geführter Start, Politur
 
 1. Neuen Hof anlegen: Zuerst erzählen vier Seiten, worum es geht (A oder Tippen blättert). Danach steht oben links „Ein Beet anlegen 0/3“.
 2. Hacke nehmen und drei Felder hacken: Erde fliegt, der Balken füllt sich, ein Banner sagt „Geschafft“. Dann säen und gießen. Danach schickt dich die Tafel ins Dorf.

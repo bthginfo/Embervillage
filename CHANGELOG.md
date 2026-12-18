@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.1 (2026-12-18)
+
+- Die goldene Zielmarke schwebt nicht mehr über dem eigenen Feld (sie hing am ersten Tag hinter dem Werkzeugnamen)
+
 ## 3.1.0 (2026-12-18)
 
 - Geschichte „Das Glutlicht“: Einleitung, vier Kapitel, 17 Schritte
