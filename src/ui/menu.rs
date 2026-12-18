@@ -181,7 +181,7 @@ pub fn slot_box(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons
             width: px(56),
             height: px(56),
             border: UiRect::all(px(2.5)),
-            border_radius: BorderRadius::all(px(9)),
+            border_radius: BorderRadius::all(px(11)),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
             ..default()
@@ -193,12 +193,13 @@ pub fn slot_box(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons
         } else {
             Color::srgba(0.2, 0.12, 0.07, 0.9)
         }),
-        BorderColor::all(if selected { HONEY_HI } else if hotbar { HONEY.with_alpha(0.25) } else { Color::NONE }),
+        BorderColor::all(if selected { HONEY_HI } else if hotbar { HONEY.with_alpha(0.3) } else { HONEY.with_alpha(0.08) }),
+        if selected { BoxShadow::new(HONEY.with_alpha(0.5), px(0), px(0), px(1), px(8)) } else { BoxShadow::new(Color::NONE, px(0), px(0), px(0), px(0)) },
         tap,
     ))
     .with_children(|s| {
         if let Some(st) = st {
-            s.spawn((ImageNode::new(icons.get(images, st.item)), Node { width: px(44), height: px(44), ..default() }, Pickable::IGNORE));
+            s.spawn((ImageNode::new(icons.get(images, st.item)), Node { width: px(46), height: px(46), ..default() }, Pickable::IGNORE));
             if st.count > 1 {
                 s.spawn((Node { position_type: PositionType::Absolute, right: px(3), bottom: px(0), ..default() }, Pickable::IGNORE)).with_children(|c| {
                     c.spawn((text(ga, st.count.to_string(), FontKind::Bold, 14.0, CREAM), over_world()));
@@ -215,10 +216,11 @@ pub fn slot_box(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons
     });
 }
 
-/// What an item is, for the panel beside the backpack.
-pub fn item_info(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, st: Option<Stack>) {
-    p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(5), width: px(250), min_height: px(190), padding: UiRect::all(px(12)), border_radius: BorderRadius::all(px(12)), ..default() })
-        .insert(BackgroundColor(PAPER))
+/// What an item is, for the panel beside the backpack: its picture, its name and kind, what it is good for.
+pub fn item_info(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons, images: &mut Assets<Image>, game: &Game, st: Option<Stack>) {
+    use super::icons::Sign;
+    p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(6), width: px(262), min_height: px(190), padding: UiRect::all(px(12)), border: UiRect::all(px(2)), border_radius: BorderRadius::all(px(14)), ..default() })
+        .insert((BackgroundColor(PAPER), BorderColor::all(Color::srgba(0.55, 0.4, 0.2, 0.5))))
         .with_children(|c| {
             let Some(st) = st else {
                 c.spawn(text(ga, "Leer", FontKind::Bold, 18.0, MUTED));
@@ -226,27 +228,47 @@ pub fn item_info(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, st:
             };
             let d = st.item.def();
             let name = if st.item.is_tool() && game.tools.of(st.item) > 0 { crate::game::tool_full_name(st.item, game.tools.of(st.item)) } else { d.name.to_string() };
-            c.spawn(text(ga, name, FontKind::Bold, 20.0, INK));
             let q = match st.q {
-                1 => " · Silberqualität",
-                2 => " · Goldqualität",
+                1 => " · Silber",
+                2 => " · Gold",
                 _ => "",
             };
-            c.spawn(text(ga, format!("{}{q}", d.cat.name()), FontKind::Ui, 14.0, Color::srgb(0.45, 0.32, 0.2)));
+            c.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(10), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+                r.spawn((
+                    Node { width: px(62), height: px(62), flex_shrink: 0.0, border: UiRect::all(px(2)), border_radius: BorderRadius::all(px(14)), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+                    BackgroundColor(Color::srgba(0.3, 0.19, 0.1, 0.92)),
+                    BorderColor::all(HONEY.with_alpha(0.7)),
+                ))
+                .with_children(|b| {
+                    b.spawn((ImageNode::new(icons.get(images, st.item)), Node { width: px(50), height: px(50), ..default() }));
+                });
+                r.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(1), ..default() }).with_children(|t| {
+                    t.spawn(text(ga, name, FontKind::Bold, 20.0, INK));
+                    t.spawn(text(ga, format!("{}{q}", d.cat.name()), FontKind::Ui, 14.0, Color::srgb(0.45, 0.32, 0.2)));
+                });
+            });
             c.spawn(text(ga, d.desc, FontKind::Body, 15.0, INK));
+            let mut chip = |c: &mut ChildSpawnerCommands, sign: Option<Sign>, s: String, col: Color| {
+                c.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(6), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+                    if let Some(sign) = sign {
+                        r.spawn((ImageNode::new(icons.sign(images, sign)), Node { width: px(18), height: px(18), ..default() }));
+                    }
+                    r.spawn(text(ga, s, FontKind::Ui, 14.5, col));
+                });
+            };
             if d.energy > 0 {
-                c.spawn(text(ga, format!("+{} Energie", d.energy), FontKind::Ui, 14.0, Color::srgb(0.55, 0.42, 0.0)));
+                chip(c, Some(Sign::Bolt), format!("+{} Energie", d.energy), Color::srgb(0.5, 0.36, 0.0));
             }
             if st.item.sellable() {
                 let each = st.price();
                 let all = if st.count > 1 { format!("  ({} zusammen)", super::money(each as u64 * st.count as u64)) } else { String::new() };
-                c.spawn(text(ga, format!("Wert: {}{all}", super::money(each as u64)), FontKind::Ui, 14.0, Color::srgb(0.35, 0.25, 0.1)));
+                chip(c, Some(Sign::Coin), format!("{}{all}", super::money(each as u64)), Color::srgb(0.35, 0.25, 0.1));
             }
             if d.cat == Cat::Seed
                 && let Some(c0) = st.item.crop() {
                     let cd = c0.def();
                     let seasons = cd.seasons.iter().map(|s| s.name()).collect::<Vec<_>>().join(", ");
-                    c.spawn(text(ga, format!("Wächst in {} Tagen · {seasons}", cd.days()), FontKind::Ui, 14.0, Color::srgb(0.25, 0.45, 0.15)));
+                    chip(c, None, format!("Wächst in {} Tagen · {seasons}", cd.days()), Color::srgb(0.25, 0.45, 0.15));
                 }
         });
 }
@@ -523,7 +545,7 @@ fn draw_menu(
                     0 => {
                         p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(14), ..default() }).with_children(|r| {
                             backpack(r, &ga, &mut icons, &mut images, &game, ms.cursor, ms.held, TapScope::Menu);
-                            item_info(r, &ga, &game, game.inv.slots[ms.cursor]);
+                            item_info(r, &ga, &mut icons, &mut images, &game, game.inv.slots[ms.cursor]);
                         });
                         p.spawn(text(&ga, "Die obere Reihe ist deine Werkzeugleiste.", FontKind::Ui, 14.0, CREAM_DIM));
                         let mut hints = vec![(Btn::A, if ms.held.is_some() { "Ablegen" } else { "Aufnehmen" })];

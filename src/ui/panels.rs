@@ -161,7 +161,7 @@ fn draw_panel(
                                 });
                             }
                         });
-                        item_info(r, &ga, &game, game.inv.slots[ps.cursor]);
+                        item_info(r, &ga, &mut icons, &mut images, &game, game.inv.slots[ps.cursor]);
                     });
                     let value: u64 = game.bin.iter().map(|s| game.sell_price(s) as u64 * s.count as u64).sum();
                     let n: u32 = game.bin.iter().map(|s| s.count).sum();

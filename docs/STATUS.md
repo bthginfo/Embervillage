@@ -73,6 +73,13 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
   - Bots prüfen sich selbst (`CHECK … ok/FAIL`), `tools/autotest.sh` bricht bei einem FAIL ab.
   - Code ohne Clippy-Warnungen.
 - **v3.0.1** Freundschaftsherzen im Gespräch sind sichtbar (gemaltes Symbol statt eines Zeichens, das die Schrift nicht hat). Tier-Hinweis „Mimi · 2 Herzen“. Ein Test prüft alle Zeichen der Spieltexte gegen die Schriften.
+- **v3.1** Politur: Geschichte, Führung, Spielgefühl, HUD, Symbole
+  - Geschichte „Das Glutlicht“: Einleitung beim ersten Start (4 Seiten), vier Kapitel mit eigenen Seiten zum Abschluss, 17 Schritte. Am Ende holt man das Glutherz aus der Kiste der Bergleute und entzündet den Leuchtturm an der Nordküste (Holz, Kohle, Glutherz). Der Turm sieht je nach Stand anders aus (verfallen, geflickt, bereit, leuchtend mit drehendem Strahl bei Nacht). Danach bringt Verkauftes 5 % mehr.
+  - Geführter erster Tag: drei Schritte (Beet anlegen, säen, gießen, je drei Felder) mit Fortschrittsbalken. Danach zeigt die Zieltafel oben links immer das nächste Ziel, mit Pfeil und Entfernung, und eine goldene Marke schwebt über dem Ort.
+  - Spielgefühl: Erdkrümel beim Hacken, Tropfen beim Gießen, Blätter und Funken beim Ernten, Splitter beim Abbauen, Funkenregen bei Stufenaufstieg und erledigten Aufgaben. Neben der Figur steigt auf, was man bekommt („+3 Rübe“, „+120 T“, „+20 Energie“).
+  - HUD: Geld zählt hoch und leuchtet kurz grün oder rot, Wetterzeichen (Sonne, Regen, Schnee, Mond), Münz- und Blitzzeichen, gewählter Platz der Leiste hebt sich und leuchtet.
+  - Symbole neu gemalt (größer, mit Schatten und Lichtkante): eigene Bilder für Feldfrüchte, Samentüten zeigen ihre Frucht, Wege, Zäune, Geräte, Möbel, Gerichte. Karte im Rucksack mit großem Bild, Wert mit Münze.
+  - Spielstand-Version 2: alte Höfe überspringen den ersten Tag; wer die Kiste der Bergleute schon geöffnet hat, bekommt das Glutherz nachgereicht.
 
 ## Offen / bekannt
 
@@ -84,5 +91,5 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
 
 ## Tests
 
-- `cargo test`: 103 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit, gemaltes Herz, jedes Zeichen der Spieltexte ist in den Schriften).
-- Bots `farm`, `village`, `mine`, `home`, `work`, `friends`, `fest`, `guard` mit Screenshots geprüft.
+- `cargo test`: 112 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit, gemaltes Herz, jedes Zeichen der Spieltexte ist in den Schriften).
+- Bots `farm`, `village`, `mine`, `home`, `work`, `friends`, `fest`, `guard`, `story` mit Screenshots geprüft.

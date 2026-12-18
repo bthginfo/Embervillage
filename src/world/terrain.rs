@@ -546,3 +546,17 @@ mod tests {
         assert!(air.contains(&format!("step(abs(xz.x), {:.1})", WORLD_HALF)), "air.wesl cloud shadows must span the world");
     }
 }
+
+#[cfg(test)]
+mod lighthouse {
+    #[test]
+    fn the_lighthouse_stands_dry_and_can_be_walked_to() {
+        let t = super::generate();
+        let p = crate::world::layout::LIGHTHOUSE;
+        assert!(t.height(p.x, p.y) > 1.5);
+        for k in 0..8 {
+            let q = p + bevy::math::Vec2::from_angle(k as f32 * 0.785) * 7.0;
+            assert!(t.walkable(q.x, q.y) && t.height(q.x, q.y) > 1.0, "{q}");
+        }
+    }
+}

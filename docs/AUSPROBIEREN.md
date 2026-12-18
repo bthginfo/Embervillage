@@ -2,6 +2,16 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v3.1 – Das Glutlicht, geführter Start, Politur
+
+1. Neuen Hof anlegen: Zuerst erzählen vier Seiten, worum es geht (A oder Tippen blättert). Danach steht oben links „Ein Beet anlegen 0/3“.
+2. Hacke nehmen und drei Felder hacken: Erde fliegt, der Balken füllt sich, ein Banner sagt „Geschafft“. Dann säen und gießen. Danach schickt dich die Tafel ins Dorf.
+3. Auf die Zieltafel achten: Der Pfeil zeigt zum Ziel, daneben steht die Entfernung. Über dem Ort schwebt eine goldene Marke.
+4. Etwas ernten oder verkaufen: Neben der Figur steigt „+1 Rübe“ oder „+120 T“ auf, das Geld oben zählt hoch.
+5. Rucksack öffnen: Die Symbole sind neu gemalt, rechts steht eine Karte mit großem Bild, Wert und Energie.
+6. Zum Leuchtturm laufen (Karte: ganz im Norden an der Küste): Er ist verfallen. Im Lauf der Geschichte wird er geflickt. Am Ende mit Glutherz (Mine, Ebene 50), 50 Holz und 10 Kohle davorstellen und A drücken.
+7. Alter Spielstand: Der erste Tag wird übersprungen, die Zieltafel zeigt gleich deinen Stand in der Geschichte.
+
 ## v3.0.1 – Herzen sichtbar
 
 1. Mit jemandem im Dorf reden: Rechts neben dem Namen stehen jetzt die zehn Freundschaftsherzen (volle rot, angefangene blass). Vorher fehlten sie, weil die Schrift kein Herz-Zeichen hat.

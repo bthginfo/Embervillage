@@ -2,6 +2,39 @@
 
 Jede Stufe wird von fünf synthetischen Testern geprüft (Game Tester, Game Dev, Publisher, Quest Dev, Pro Gamer), jeweils mit den Bot-Screenshots, dem Bot-Protokoll, dem Spielstand und dem Code. Ihre Befunde und was daraus wurde.
 
+## v3.1 – Politur-Runde (2026-12-18)
+
+Grundlage: die 3.1-Arbeit im Code (Geschichte, Führung, Spielgefühl, HUD, Symbole) und die Bot-Bilder des Laufs `story` (Einleitung, erster Tag, Leuchtturm, Finale).
+
+### Spieletester
+- Kein Hänger in der Geschichte: Das Glutherz lässt sich nicht verkaufen, verschenken oder versenden, ein zweites gibt es nicht.
+- **Liegt das Herz in einer Truhe, schickt das Ziel weiter in die Mine.** Am Turm steht mit Herz in der Hand der falsche Satz. Es wird nur das erste fehlende Material genannt. Nach dem Entzünden tut A am Turm noch etwas.
+- Alte Spielstände sehen die Einleitung nie.
+
+### Spieleentwickler
+- **Aufsteigende Schilder stauen sich im Laden** (die Spielzeit steht dort) und kommen beim Schließen alle auf einmal.
+- Die goldene Zielmarke scheint durch die Geschichtsseiten. Beim Umblättern blitzt der neue Text einen Moment voll auf. Banner liegen über den Seiten.
+
+### Publisher
+- **Der Richtungspfeil ist nur ein Punkt**, damit fehlt das Kernstück der Führung.
+- Nach dem Finale ist die Zieltafel leer. Den Leuchtturm sieht man unterwegs selten.
+
+### Quest-Designer
+- „mit A“ steht fest im Text (stimmt nur am Controller). „Aufzug“ und „Förderkorb“ gemischt. „die Jungen zogen fort“, „gut Freund“ klingen schief.
+- Angeln zeigt auf Kuno und Kochen auf Greta, auch wenn Angel und Küche schon da sind.
+
+### Profi-Spieler
+- Die 5 % mehr beim Verkauf lassen sich nicht ausnutzen (Verkauf bleibt der halbe Kaufpreis). Der erste Tag lässt sich nicht überspringen, hält aber nichts auf.
+
+### Was daraus wurde (v3.1)
+
+- Ziel und Hinweise: Liegt das Herz in einer Truhe, sagt die Tafel das. Am Turm heißt es mit Herz „Zeig es zuerst Bruno“, alle fehlenden Dinge werden zusammen genannt, und ein brennender Turm tut nichts mehr. Angeln und Kochen zeigen nur noch auf Kuno und Greta, solange Angel oder Küche fehlen.
+- Der Richtungspfeil ist jetzt gemalt (wie alle Symbole). Die Zielmarke zeigt sich nur in der Welt. Banner warten, bis die Seite gelesen ist. Umblättern blitzt nicht mehr.
+- Höchstens sechs Schilder gleichzeitig, sie laufen auch im Menü weiter.
+- Nach dem Finale steht „Dein Inselleben“ auf der Tafel.
+- Texte: keine festen Tasten mehr, überall „Förderkorb“, „die jungen Leute“, „Freunde dich … an“.
+- Offen (in `docs/IDEEN.md`): „Was bisher geschah“ für alte Spielstände, Kameraschwenk zum Turm am Kapitelende.
+
 ## v3.0 – Runde auf dem Papier (2026-12-18)
 
 Grundlage: der 2.0-Stand, die v3-Arbeit im Code (Jahres-Test, Clippy-Aufräumen, Martas Öffnungszeiten) und die Bot-Bilder aus 2.0. Ziel dieser Runde: Was hält „ohne Fehler spielbar“ noch auf?

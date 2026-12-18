@@ -21,6 +21,7 @@ mod texts;
 mod year;
 pub mod shop;
 pub mod skills;
+pub mod story;
 pub mod talents;
 pub mod tuning;
 pub mod village;
@@ -42,7 +43,7 @@ pub const DAY_START: u32 = 6 * 60;
 pub const DAY_END: u32 = 26 * 60;
 pub const BACKPACK: usize = 30;
 pub const HOTBAR: usize = 10;
-pub const SAVE_VERSION: u32 = 1;
+pub const SAVE_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, Default)]
 pub enum Weather {
@@ -318,6 +319,15 @@ pub struct Game {
     /// the heart scenes seen (by id)
     #[serde(default)]
     pub scenes_seen: Vec<String>,
+    /// the step of the first day being shown (`story::GUIDE.len()`: all done)
+    #[serde(default)]
+    pub guide: u8,
+    /// the pages before the first morning have been read
+    #[serde(default)]
+    pub intro_seen: bool,
+    /// the Glutlicht burns again
+    #[serde(default)]
+    pub beacon_lit: bool,
 }
 
 /// Something the player wants to do.
@@ -421,6 +431,10 @@ pub enum Cmd {
     /// new wallpaper (wall) or floor, of this style
     Decorate { wall: bool, style: u8 },
     Cook(Item),
+    /// the pages before the first morning are read
+    IntroSeen,
+    /// put the heart into the lighthouse's lamp
+    LightBeacon,
 }
 
 /// What happened.
@@ -498,6 +512,11 @@ pub enum Ev {
     /// a friend has a wish
     FavorOffered(Npc),
     Decorated,
+    /// a step of the first day is done
+    GuideDone(u8),
+    /// a chapter of the tale is told to its end (its pages are shown)
+    Chapter(usize),
+    BeaconLit,
 }
 
 /// Why it could not be done (shown to the player).
@@ -553,6 +572,9 @@ impl Game {
             book_paid: 0,
             festival_joined: None,
             scenes_seen: Vec::new(),
+            guide: 0,
+            intro_seen: false,
+            beacon_lit: false,
         };
         g.water = g.can_capacity();
         g.quests.morning(0, Season::Spring, seed);
@@ -667,6 +689,10 @@ impl Game {
         }
         if cat == Cat::Fish && self.has_talent(Fischhaendler) {
             k += 0.25;
+        }
+        // (with the Glutlicht burning the ships are back: everything sells a little better)
+        if self.beacon_lit {
+            k += 0.05;
         }
         (base * k).round() as u32
     }
@@ -833,6 +859,8 @@ impl Game {
             Cmd::Catch { water, good } => self.catch(water, good, &mut ev)?,
             Cmd::Decorate { wall, style } => self.decorate(wall, style, &mut ev)?,
             Cmd::Cook(it) => self.cook(it, &mut ev)?,
+            Cmd::IntroSeen => self.intro_seen = true,
+            Cmd::LightBeacon => self.light_beacon(&mut ev)?,
             Cmd::Gather { spot, habitat, node } => {
                 let before = self.inv.count(Item::Stone);
                 self.gather(spot, habitat, node, &mut ev)?;
@@ -843,6 +871,7 @@ impl Game {
             }
         }
         self.note_seen(&mut ev);
+        self.check_guide(&mut ev);
         self.check_story(&mut ev);
         // (a friend has a new wish)
         for i in self.favors_open() {

@@ -391,14 +391,21 @@ impl Game {
             return;
         }
         self.mine.treasure = true;
-        for st in [Stack::new(Item::EmberBar, 3), Stack::new(Item::Diamond, 2), Stack::new(Item::Coins, 1)] {
+        for st in [Stack::new(Item::EmberHeart, 1), Stack::new(Item::EmberBar, 3), Stack::new(Item::Diamond, 2), Stack::new(Item::Coins, 1)] {
             self.give(st, ev);
         }
         self.money += 10_000;
         self.stats.earned += 10_000;
         ev.push(Ev::Money(10_000));
         ev.push(Ev::CacheOpened);
-        ev.push(Ev::Note("Der Glutwächter fällt – dahinter die Kiste der alten Bergleute! Glutbarren, Diamanten, ein Münzstapel und 10.000 Taler.".into()));
+        ev.push(Ev::Note("Der Glutwächter fällt – dahinter die Kiste der alten Bergleute! Das Glutherz, Glutbarren, Diamanten, ein Münzstapel und 10.000 Taler.".into()));
+    }
+
+    #[cfg(test)]
+    pub(crate) fn open_cache_for_test(&mut self) {
+        let mut ev = Vec::new();
+        self.open_cache(&mut ev);
+        self.check_story(&mut ev);
     }
 
     fn go_floor(&mut self, f: u32, ev: &mut Vec<Ev>) {

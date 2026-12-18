@@ -66,6 +66,7 @@ pub enum Near {
     House(crate::houseview::HouseNear),
     Machine(Tile),
     Chest(Tile),
+    Lighthouse,
 }
 
 /// What other parts of the world found within reach of the player this frame (people, the notice board).
@@ -74,6 +75,7 @@ pub struct Reach {
     pub npc: Option<crate::game::village::Npc>,
     pub board: bool,
     pub mine_door: bool,
+    pub beacon: bool,
 }
 
 pub fn player_pos(q: &Query<&Transform, With<Player>>) -> Option<Vec2> {
@@ -324,6 +326,9 @@ pub fn near_thing(game: &Game, terrain: &Terrain, reach: &Reach, wild: &crate::w
     if reach.board {
         return Some(Near::Board);
     }
+    if reach.beacon {
+        return Some(Near::Lighthouse);
+    }
     if let Some(r) = crate::ranchview::ranch_near(ranch, game, pos, facing) {
         return Some(Near::Ranch(r));
     }
@@ -426,10 +431,13 @@ fn act(
         Near::Crop(_) => "Ernten".to_string(),
         Near::Npc(n) => format!("Mit {} reden", n.name()),
         Near::Board => "Aushang lesen".to_string(),
+        Near::Lighthouse if game.beacon_lit => String::new(),
+        Near::Lighthouse if crate::game::quests::STORY.get(game.quests.story).is_some_and(|s| s.goal == crate::game::quests::Goal::Beacon) => "Glutlicht entzünden".to_string(),
+        Near::Lighthouse => "Leuchtturm ansehen".to_string(),
         Near::Cave(CaveNear::Down) => "Leiter hinab".to_string(),
         Near::Cave(CaveNear::Up) => "Nach oben".to_string(),
         Near::Cave(CaveNear::Rock(_)) => "Stein (Spitzhacke)".to_string(),
-        Near::MineDoor => "Aufzug".to_string(),
+        Near::MineDoor => "Förderkorb".to_string(),
         Near::Chest(t) if t == crate::game::machines::FOUND => "Fundkiste öffnen".to_string(),
         Near::Chest(_) => "Truhe öffnen".to_string(),
         Near::Machine(t) => {
@@ -589,6 +597,9 @@ fn act(
             Some(Near::Board) => {
                 *open = crate::ui::OpenPanel::Board;
                 next.set(PlayState::Dialogue);
+            }
+            Some(Near::Lighthouse) if !game.beacon_lit => {
+                cmds.write(PlayerCommand(Cmd::LightBeacon));
             }
             Some(Near::Cave(CaveNear::Down)) => {
                 cmds.write(PlayerCommand(Cmd::Descend));

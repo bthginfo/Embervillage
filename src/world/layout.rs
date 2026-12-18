@@ -232,6 +232,7 @@ pub const LANDMARKS: &[Landmark] = &[
     Landmark { name: "Nebelgruft", pos: Vec2::new(705.0, 170.0) },
     Landmark { name: "Spiegelsee", pos: Vec2::new(300.0, -250.0) },
     Landmark { name: "Sonnenküste", pos: Vec2::new(-50.0, 790.0) },
+    Landmark { name: "Leuchtturm", pos: LIGHTHOUSE },
     Landmark { name: "Blütenhügel", pos: Vec2::new(420.0, 600.0) },
     Landmark { name: "Herbsthain", pos: Vec2::new(-740.0, 300.0) },
     Landmark { name: "Frostgipfel", pos: Vec2::new(560.0, -760.0) },
@@ -242,3 +243,5 @@ pub const LANDMARKS: &[Landmark] = &[
 pub const LAKE: (Vec2, f32) = (Vec2::new(300.0, -250.0), 86.0);
 /// The pier on the south coast.
 pub const PIER: Vec2 = Vec2::new(-50.0, 790.0);
+/// The old lighthouse, the Glutlicht, east of the pier.
+pub const LIGHTHOUSE: Vec2 = Vec2::new(12.0, 806.0);

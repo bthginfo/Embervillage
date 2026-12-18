@@ -28,6 +28,8 @@ pub enum PlayState {
     Confirm,
     /// the night: the screen goes dark, the day's report
     Night,
+    /// a page of the tale is being read
+    Story,
 }
 
 /// Run condition: world simulation is active.

@@ -135,6 +135,28 @@ fn setup_rich(g: &mut Game) {
     }
 }
 
+/// The first day's three steps done, as a player would (the hoe, the seeds, the can).
+fn first_day_done(g: &mut Game) {
+    let tiles: Vec<_> = (40..90).flat_map(|x| (2..30).map(move |y| (x, y))).filter(|t| g.farm.tillable(*t) && !g.farm.soil.contains_key(t)).take(3).collect();
+    for sel in [0, 5, 1] {
+        g.selected = sel;
+        for t in &tiles {
+            let _ = g.apply(Cmd::UseOn(*t));
+        }
+    }
+}
+
+/// The tale at its last step, with everything the lighthouse needs in the backpack, at night.
+fn beacon_ready(g: &mut Game) {
+    use crate::game::items::Stack;
+    g.quests.story = crate::game::quests::STORY.len() - 1;
+    g.quests.story_ready = false;
+    for (it, n) in crate::game::story::BEACON_NEEDS {
+        g.inv.add(Stack::new(it, n));
+    }
+    g.clock = 21 * 60;
+}
+
 fn select_sword(g: &mut Game) {
     if let Some(i) = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == crate::game::items::Item::Sword))
         && i < crate::game::HOTBAR {
@@ -253,6 +275,33 @@ fn deep(g: &mut Game) {
 fn plan(name: &str) -> Vec<(f32, Do)> {
     use Do::*;
     match name {
+        "story" => {
+            use crate::world::layout::LIGHTHOUSE;
+            vec![
+                (1.0, Shot("s01_intro")),
+                (7.0, Shot("s02_first_goal")),
+                (0.5, Slot(0)),
+                (0.5, Press(Btn::X)),
+                (1.5, Shot("s03_one_of_three")),
+                (0.3, Edit(first_day_done)),
+                (1.5, Shot("s04_to_the_village")),
+                (0.3, Expect("the first day's steps are done", |g| g.guide as usize == crate::game::story::GUIDE.len())),
+                (0.3, Teleport(LIGHTHOUSE + Vec2::new(0.0, -16.0), std::f32::consts::PI)),
+                (4.0, Shot("s05_tower_dark")),
+                (0.3, Edit(|g| g.quests.story = 10)),
+                (2.5, Shot("s06_tower_mended")),
+                (0.3, Edit(beacon_ready)),
+                (0.3, Teleport(LIGHTHOUSE + Vec2::new(0.0, -4.6), std::f32::consts::PI)),
+                (2.5, Shot("s07_at_the_door")),
+                (0.3, Press(Btn::A)),
+                (1.2, Shot("s08_finale")),
+                (8.0, Expect("the Glutlicht burns", |g| g.beacon_lit && g.beacon_stage() == 3)),
+                (0.3, Teleport(LIGHTHOUSE + Vec2::new(0.0, -22.0), std::f32::consts::PI)),
+                (4.0, Shot("s09_light_at_night")),
+                (0.3, Log),
+                (0.5, Quit),
+            ]
+        }
         "tour" => {
             let mut v = vec![(2.0, Shot("t00_farm"))];
             let places: [(&str, Vec2, f32); 12] = [

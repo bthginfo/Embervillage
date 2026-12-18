@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.1.0 (2026-12-18)
+
+- Geschichte „Das Glutlicht“: Einleitung, vier Kapitel, 17 Schritte
+- am Ende entzündest du mit dem Glutherz aus der Mine den Leuchtturm an der Nordküste
+- Geführter erster Tag: Beet anlegen, säen, gießen, Schritt für Schritt mit Fortschrittsbalken
+- Zieltafel oben links zeigt immer das nächste Ziel, mit Pfeil, Entfernung und goldener Marke am Ort
+- Spielgefühl: Erde, Tropfen, Blätter und Funken bei jeder Tat, daneben steigt auf, was du bekommst (+3 Rübe, +120 T)
+- HUD: Geld zählt hoch, Wetterzeichen, gewählter Platz der Leiste hebt sich und leuchtet
+- Alle Symbole neu gemalt (größer, mit Schatten), Samentüten zeigen ihre Frucht
+- Karte im Rucksack mit großem Bild
+- Brennt das Glutlicht, bringt alles Verkaufte 5 % mehr
+- Alte Spielstände laden weiter und überspringen den ersten Tag
+
 ## 3.0.1 (2026-12-18)
 
 - Freundschaftsherzen im Gespräch sind sichtbar (vorher fehlte das Herz-Zeichen in der Schrift)

@@ -3,10 +3,12 @@
 pub mod hud;
 pub mod icons;
 pub mod menu;
+pub mod pages;
 pub mod panels;
 pub mod talk;
 pub mod theme;
 pub mod title;
+pub mod tracker;
 
 use crate::assets::GameAssets;
 use bevy::prelude::*;
@@ -133,6 +135,7 @@ fn spawn_toast_roots(mut commands: Commands) {
             Node { position_type: PositionType::Absolute, top: px(92), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(10), ..default() },
             GlobalZIndex(500),
             Pickable::IGNORE,
+            ToastRoot,
         ))
         .with_children(|p| {
             p.spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(6), ..default() }, Pickable::IGNORE, ToastList));
@@ -238,7 +241,27 @@ fn show_toasts(
     }
 }
 
-fn age_toasts(mut commands: Commands, time: Res<Time<Real>>, mut q: Query<(Entity, &mut ToastLife, &mut UiTransform)>) {
+/// The messages wait while a page of the tale is read (they would lie over it), and show afterwards.
+#[derive(Component)]
+struct ToastRoot;
+
+fn age_toasts(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    mut q: Query<(Entity, &mut ToastLife, &mut UiTransform)>,
+    play: Option<Res<State<crate::states::PlayState>>>,
+    mut root: Query<&mut Visibility, With<ToastRoot>>,
+) {
+    let reading = play.is_some_and(|p| *p.get() == crate::states::PlayState::Story);
+    for mut v in &mut root {
+        let want = if reading { Visibility::Hidden } else { Visibility::Inherited };
+        if *v != want {
+            *v = want;
+        }
+    }
+    if reading {
+        return;
+    }
     for (e, mut life, mut tf) in &mut q {
         life.t += time.delta_secs();
         let k = life.t / life.max;
@@ -299,7 +322,7 @@ impl Plugin for UiPlugin {
             .add_systems(Startup, (spawn_fade, spawn_toast_roots))
             .add_systems(Update, (update_fade, fit_panels, show_toasts.run_if(resource_exists::<GameAssets>), age_toasts).chain())
             .add_systems(OnExit(crate::states::AppState::Playing), clear_toasts)
-            .add_plugins((hud::HudPlugin, menu::MenuPlugin, panels::PanelsPlugin, talk::TalkPlugin, title::TitlePlugin));
+            .add_plugins((hud::HudPlugin, menu::MenuPlugin, panels::PanelsPlugin, talk::TalkPlugin, title::TitlePlugin, pages::PagesPlugin, tracker::TrackerPlugin));
     }
 }
 

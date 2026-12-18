@@ -58,6 +58,14 @@ fn apply_commands(
                             let sub = if *l == 5 || *l == 10 { "Neues Talent: im Menü unter „Fähigkeiten“ wählen." } else { "Du bist besser geworden." };
                             toasts.write(Toast::banner(&format!("{} Stufe {}!", s.name(), l), sub));
                         }
+                        Ev::GuideDone(i) => {
+                            let done = crate::game::story::GUIDE[*i as usize].title;
+                            let last = *i as usize + 1 == crate::game::story::GUIDE.len();
+                            toasts.write(Toast::banner(&format!("Geschafft: {done}"), if last { "So wächst ein Hof. Jetzt lernst du das Dorf kennen." } else { "Gleich weiter mit dem nächsten Schritt." }));
+                        }
+                        Ev::BeaconLit => {
+                            toasts.write(Toast::info("Die Schiffe kommen wieder: Alles, was du verkaufst, bringt 5 % mehr."));
+                        }
                         Ev::Note(s) => {
                             toasts.write(Toast::info(s));
                         }

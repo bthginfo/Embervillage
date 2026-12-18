@@ -827,7 +827,7 @@ fn draw_talk(
                                 }
                             });
                             let st = stock.get(ts.buy).map(|(i, _)| crate::game::items::Stack::new(*i, 1));
-                            item_info(r, &ga, &game, st);
+                            item_info(r, &ga, &mut icons, &mut images, &game, st);
                         });
                         let friend = if game.friend_discount(shop) { format!("   ·   Freundschaftsrabatt bei {}: −10 %", shop.keeper().name()) } else { String::new() };
                         p.spawn(text(&ga, format!("Geöffnet: {}{friend}", shop.hours()), FontKind::Ui, 14.0, CREAM_DIM));
@@ -860,7 +860,7 @@ fn draw_talk(
                     } else {
                         p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(14), ..default() }).with_children(|r| {
                             backpack(r, &ga, &mut icons, &mut images, &game, ts.sell, None, TapScope::Shop);
-                            item_info(r, &ga, &game, game.inv.slots[ts.sell]);
+                            item_info(r, &ga, &mut icons, &mut images, &game, game.inv.slots[ts.sell]);
                         });
                         let st = game.inv.slots[ts.sell];
                         let line = match st {
@@ -903,7 +903,7 @@ fn draw_talk(
                             }
                         });
                         let st = if ts.sell < CHEST { chest.get(ts.sell).copied().flatten() } else { game.inv.slots[ts.sell - CHEST] };
-                        item_info(r, &ga, &game, st);
+                        item_info(r, &ga, &mut icons, &mut images, &game, st);
                     });
                     let hint = if ts.sell < CHEST { "Herausnehmen" } else { "Hineinlegen" };
                     hint_row(p, &ga, device, &[(Btn::A, hint), (Btn::B, "Schließen")]);

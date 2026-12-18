@@ -37,6 +37,10 @@ pub enum Goal {
     Animals(u32),
     Cook(u32),
     Greenhouse,
+    /// the lighthouse's heart is found
+    Heart,
+    /// the Glutlicht burns
+    Beacon,
 }
 
 pub const STORY: &[StoryStep] = &[
@@ -106,7 +110,7 @@ pub const STORY: &[StoryStep] = &[
     },
     StoryStep {
         title: "Freundschaften",
-        text: "Glimmbach ist ein Dorf, in dem man sich kennt. Werde mit drei Bewohnern gut Freund (zwei Herzen).",
+        text: "Glimmbach ist ein Dorf, in dem man sich kennt. Freunde dich mit drei Leuten im Dorf an (zwei Herzen).",
         giver: Npc::Albrecht,
         goal: Goal::Friends(3),
         money: 500,
@@ -130,7 +134,7 @@ pub const STORY: &[StoryStep] = &[
     },
     StoryStep {
         title: "Tief im Berg",
-        text: "Bruno erzählt vom Kupferstollen im Norden. Nimm den Aufzug hinab und schaff es bis Ebene 5.",
+        text: "Bruno erzählt vom Kupferstollen im Norden. Nimm den Förderkorb hinab und schaff es bis Ebene 5.",
         giver: Npc::Bruno,
         goal: Goal::MineFloor(5),
         money: 600,
@@ -159,6 +163,22 @@ pub const STORY: &[StoryStep] = &[
         goal: Goal::Greenhouse,
         money: 2500,
         items: &[(Item::StrawberrySeeds, 10)],
+    },
+    StoryStep {
+        title: "Das Herz aus Glut",
+        text: "Bruno ist sicher: Das Glutherz des Leuchtturms liegt in der Kiste der alten Bergleute, tief im Kupferstollen auf Ebene 50. Ein Wächter aus Glut steht davor. Nimm gutes Essen und ein gutes Schwert mit.",
+        giver: Npc::Bruno,
+        goal: Goal::Heart,
+        money: 2000,
+        items: &[(Item::Coal, 10)],
+    },
+    StoryStep {
+        title: "Das Glutlicht",
+        text: "Der Leuchtturm steht an der Sonnenküste, östlich vom Steg. Bring das Glutherz, 50 Holz und 10 Kohle hinauf und entzünde das Licht.",
+        giver: Npc::Albrecht,
+        goal: Goal::Beacon,
+        money: 5000,
+        items: &[(Item::Coins, 1)],
     },
 ];
 
@@ -262,6 +282,8 @@ impl Game {
             Goal::Animals(n) => (self.ranch.animals.len() as u64, n as u64),
             Goal::Cook(n) => (self.stats.cooked as u64, n as u64),
             Goal::Greenhouse => (u64::from(self.farm.greenhouse), 1),
+            Goal::Heart => (u64::from(self.inv.count(Item::EmberHeart) > 0 || self.beacon_lit), 1),
+            Goal::Beacon => (u64::from(self.beacon_lit), 1),
         })
     }
 
@@ -296,6 +318,11 @@ impl Game {
                 ev.push(Ev::QuestDone(s.title, s.money));
                 self.quests.story += 1;
                 self.quests.story_ready = false;
+                // (a chapter's last step: its pages are told)
+                let was = super::story::chapter_of(self.quests.story - 1);
+                if self.quests.story >= STORY.len() || super::story::chapter_of(self.quests.story) != was {
+                    ev.push(Ev::Chapter(was));
+                }
                 self.check_story(ev);
                 return Ok(());
             }
@@ -397,8 +424,12 @@ mod tests {
         g.clock = 10 * 60;
         let ev = g.apply(Cmd::BuildGreenhouse).unwrap();
         assert!(ev.iter().any(|e| matches!(e, Ev::QuestReady(_, Npc::Hanne))), "{ev:?}");
-        g.apply(Cmd::HandIn(Npc::Hanne)).unwrap();
-        assert_eq!(g.quests.story, STORY.len());
+        let at = g.quests.story;
+        let ev = g.apply(Cmd::HandIn(Npc::Hanne)).unwrap();
+        // (after the greenhouse the tale goes on to the lighthouse's heart)
+        assert_eq!(g.quests.story, at + 1);
+        assert_eq!(STORY[g.quests.story].goal, Goal::Heart);
+        assert!(ev.contains(&Ev::Chapter(2)));
     }
 
     #[test]

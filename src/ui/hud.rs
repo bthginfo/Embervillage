@@ -24,10 +24,22 @@ struct DateText;
 #[derive(Component)]
 struct WeatherText;
 #[derive(Component)]
-struct MoneyText;
-/// the story step being worked on, under the money
+struct WeatherSign;
 #[derive(Component)]
-struct GoalText;
+struct MoneyText;
+/// The money as the HUD shows it now: it runs up (or down) to what the purse holds.
+#[derive(Resource, Default)]
+struct MoneyShown {
+    now: f64,
+    /// seconds the number stays lit after a change (above zero: more came in, below: it went out)
+    lit: f32,
+}
+/// The picture in a hotbar place pops when something is added to it.
+#[derive(Component, Default)]
+struct SlotPop {
+    t: f32,
+    had: Option<(crate::game::items::Item, u32)>,
+}
 #[derive(Component)]
 struct EnergyFill;
 #[derive(Component)]
@@ -88,7 +100,10 @@ fn touch_mode(controls: &Controls) -> bool {
     controls.device == Device::Touch || crate::platform::is_phone()
 }
 
-fn spawn_hud(mut commands: Commands, ga: Res<GameAssets>) {
+fn spawn_hud(mut commands: Commands, ga: Res<GameAssets>, mut icons: ResMut<Icons>, mut images: ResMut<Assets<Image>>, game: Res<Game>, mut money: ResMut<MoneyShown>) {
+    use super::icons::Sign;
+    *money = MoneyShown { now: game.money as f64, lit: 0.0 };
+    let (coin, sun, bolt) = (icons.sign(&mut images, Sign::Coin), icons.sign(&mut images, Sign::Sun), icons.sign(&mut images, Sign::Bolt));
     let root = commands
         .spawn((
             Node { position_type: PositionType::Absolute, width: percent(100), height: percent(100), ..default() },
@@ -121,17 +136,18 @@ fn spawn_hud(mut commands: Commands, ga: Res<GameAssets>) {
         .with_children(|p| {
             p.spawn((text(&ga, "", FontKind::Ui, 16.0, CREAM_DIM), DateText));
             p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(10), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+                r.spawn((ImageNode::new(sun.clone()), Node { width: px(26), height: px(26), ..default() }, WeatherSign));
                 r.spawn((text(&ga, "", FontKind::Ui, 15.0, SKY), WeatherText));
                 r.spawn((text(&ga, "", FontKind::Title, 28.0, CREAM), ClockText));
             });
             p.spawn((
-                Node { margin: UiRect::top(px(4)), padding: UiRect::axes(px(10), px(2)), border_radius: BorderRadius::all(px(8)), ..default() },
+                Node { margin: UiRect::top(px(4)), padding: UiRect::new(px(6), px(12), px(3), px(3)), border_radius: BorderRadius::all(px(12)), flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: px(6), ..default() },
                 BackgroundColor(WOOD_DEEP),
             ))
             .with_children(|m| {
+                m.spawn((ImageNode::new(coin.clone()), Node { width: px(22), height: px(22), ..default() }));
                 m.spawn((text(&ga, "", FontKind::Bold, 19.0, HONEY_HI), MoneyText));
             });
-            p.spawn((text(&ga, "", FontKind::Ui, 14.0, CREAM_DIM), Node { max_width: px(260), margin: UiRect::top(px(2)), ..default() }, GoalText));
         });
         // ---- the name of the place, top middle
         root.spawn((Node { position_type: PositionType::Absolute, top: px(16), width: percent(100), justify_content: JustifyContent::Center, ..default() }, Pickable::IGNORE))
@@ -186,6 +202,10 @@ fn spawn_hud(mut commands: Commands, ga: Res<GameAssets>) {
             .with_children(|p| {
                 p.spawn((text(&ga, "E", FontKind::Bold, 15.0, ENERGY), over_world(), EnergyLabel));
             });
+        root.spawn((Node { position_type: PositionType::Absolute, right: px(17), bottom: px(282), width: px(24), height: px(24), ..default() }, Pickable::IGNORE, PadOnly))
+            .with_children(|p| {
+                p.spawn((ImageNode::new(bolt.clone()), Node { width: px(24), height: px(24), ..default() }));
+            });
         // ---- the hotbar, bottom middle
         root.spawn((
             Node { position_type: PositionType::Absolute, bottom: px(10), width: percent(100), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: px(4), ..default() },
@@ -196,35 +216,37 @@ fn spawn_hud(mut commands: Commands, ga: Res<GameAssets>) {
             col.spawn((
                 Node {
                     flex_direction: FlexDirection::Row,
-                    column_gap: px(4),
-                    padding: UiRect::all(px(5)),
+                    column_gap: px(5),
+                    padding: UiRect::all(px(6)),
                     border: UiRect::all(px(2)),
-                    border_radius: BorderRadius::all(px(14)),
+                    border_radius: BorderRadius::all(px(16)),
                     ..default()
                 },
                 BackgroundColor(WOOD),
                 BorderColor::all(HONEY.with_alpha(0.75)),
+                BoxShadow::new(Color::srgba(0.0, 0.0, 0.0, 0.45), px(0), px(3), px(0), px(10)),
             ))
             .with_children(|bar| {
                 for i in 0..HOTBAR {
                     bar.spawn((
                         Node {
-                            width: px(54),
-                            height: px(54),
-                            border: UiRect::all(px(2)),
-                            border_radius: BorderRadius::all(px(9)),
+                            width: px(56),
+                            height: px(56),
+                            border: UiRect::all(px(2.5)),
+                            border_radius: BorderRadius::all(px(11)),
                             justify_content: JustifyContent::Center,
                             align_items: AlignItems::Center,
                             ..default()
                         },
                         BackgroundColor(WOOD_DEEP),
                         BorderColor::all(Color::NONE),
+                        BoxShadow::new(Color::NONE, px(0), px(0), px(0), px(0)),
                         UiTransform::default(),
                         SlotFrame(i),
                         TouchBtn::Slot(i),
                     ))
                     .with_children(|s| {
-                        s.spawn((ImageNode::default(), Node { width: px(44), height: px(44), ..default() }, Visibility::Hidden, SlotIcon(i), Pickable::IGNORE));
+                        s.spawn((ImageNode::default(), Node { width: px(46), height: px(46), ..default() }, Visibility::Hidden, SlotIcon(i), SlotPop::default(), UiTransform::default(), Pickable::IGNORE));
                         s.spawn((
                             Node { position_type: PositionType::Absolute, right: px(3), bottom: px(0), ..default() },
                             Pickable::IGNORE,
@@ -341,11 +363,9 @@ fn update_hud(
         Query<&mut Text, With<ClockText>>,
         Query<&mut Text, With<DateText>>,
         Query<&mut Text, With<WeatherText>>,
-        Query<&mut Text, With<MoneyText>>,
         Query<(&mut Text, &SlotCount)>,
         Query<&mut Text, With<HandName>>,
         Query<(&mut Text, &mut TextColor), With<EnergyLabel>>,
-        Query<&mut Text, With<GoalText>>,
     )>,
 ) {
     if !game.is_changed() {
@@ -365,33 +385,21 @@ fn update_hud(
     for mut t in &mut texts.p2() {
         set(&mut t, weather_word(game.weather).into());
     }
-    for mut t in &mut texts.p3() {
-        set(&mut t, super::money(game.money));
-    }
-    for (mut t, c) in &mut texts.p4() {
+    for (mut t, c) in &mut texts.p3() {
         let s = game.inv.slots.get(c.0).copied().flatten().filter(|s| s.count > 1 || s.item.stack() > 1).map(|s| s.count.to_string()).unwrap_or_default();
         let s = if c.0 < game.inv.slots.len() && game.inv.slots[c.0].is_some_and(|s| s.item == crate::game::items::Item::WateringCan) { format!("{}", game.water) } else { s };
         set(&mut t, s);
     }
-    for mut t in &mut texts.p5() {
+    for mut t in &mut texts.p4() {
         let s = game.in_hand().map(|s| {
             let lvl = game.tools.of(s.item);
             if s.item.is_tool() && lvl > 0 { crate::game::tool_full_name(s.item, lvl) } else { s.item.name().to_string() }
         });
         set(&mut t, s.unwrap_or_default());
     }
-    let goal = match (crate::game::quests::STORY.get(game.quests.story), game.story_progress()) {
-        (Some(s), _) if game.quests.story_ready => format!("{} – zu {} gehen", s.title, s.giver.name()),
-        (Some(s), Some((a, b))) if b > 1 => format!("{} ({}/{})", s.title, a.min(b), b),
-        (Some(s), _) => s.title.to_string(),
-        _ => String::new(),
-    };
-    for mut t in &mut texts.p7() {
-        set(&mut t, goal.clone());
-    }
     let k = (game.energy / game.max_energy.max(1.0)).clamp(0.0, 1.0);
     let col = if k < 0.15 { RED } else if k < 0.35 { HONEY } else { ENERGY };
-    for (mut t, mut c) in &mut texts.p6() {
+    for (mut t, mut c) in &mut texts.p5() {
         set(&mut t, format!("{:.0}", game.energy.max(0.0)));
         c.0 = col;
     }
@@ -418,14 +426,90 @@ fn energy_bars(game: Res<Game>, mut fills: Query<(&mut Node, &mut BackgroundColo
     }
 }
 
-fn update_slots(game: Res<Game>, mut icons: ResMut<Icons>, mut images: ResMut<Assets<Image>>, mut frames: Query<(&SlotFrame, &mut BorderColor, &mut BackgroundColor)>, mut imgs: Query<(&SlotIcon, &mut ImageNode, &mut Visibility)>) {
+/// The purse runs to its new sum instead of jumping, and glows a moment: green when more came in.
+fn money_roll(time: Res<Time<Real>>, game: Res<Game>, mut shown: ResMut<MoneyShown>, mut q: Query<(&mut Text, &mut TextColor), With<MoneyText>>) {
+    let want = game.money as f64;
+    let dt = time.delta_secs();
+    if (shown.now - want).abs() > 0.5 {
+        let diff = want - shown.now;
+        shown.lit = if diff > 0.0 { 1.0 } else { -1.0 };
+        // (the whole way in about half a second, however much it is)
+        let step = (diff.abs() * 5.0 * dt as f64).max(1.0).min(diff.abs());
+        shown.now += step * diff.signum();
+    } else {
+        shown.now = want;
+        shown.lit -= shown.lit.signum() * (dt / 0.8).min(shown.lit.abs());
+    }
+    let s = super::money(shown.now.round() as u64);
+    let col = if shown.lit > 0.0 { HONEY_HI.mix(&GREEN, shown.lit) } else { HONEY_HI.mix(&BERRY, -shown.lit) };
+    for (mut t, mut c) in &mut q {
+        if t.0 != s {
+            t.0 = s.clone();
+        }
+        if c.0 != col {
+            c.0 = col;
+        }
+    }
+}
+
+/// Sun, rain or snow beside the clock; the moon on a clear night.
+fn weather_sign(game: Res<Game>, mut icons: ResMut<Icons>, mut images: ResMut<Assets<Image>>, mut q: Query<&mut ImageNode, With<WeatherSign>>) {
     if !game.is_changed() {
         return;
     }
-    for (f, mut b, mut bg) in &mut frames {
+    use super::icons::Sign;
+    let night = game.clock >= 20 * 60 || game.clock < 6 * 60;
+    let s = match game.weather {
+        Weather::Rain => Sign::Rain,
+        Weather::Snow => Sign::Snow,
+        Weather::Sun if night => Sign::Moon,
+        Weather::Sun => Sign::Sun,
+    };
+    let h = icons.sign(&mut images, s);
+    for mut img in &mut q {
+        if img.image != h {
+            img.image = h.clone();
+        }
+    }
+}
+
+/// A place of the hotbar pops when something is added to it.
+fn pop_slots(time: Res<Time<Real>>, game: Res<Game>, mut q: Query<(&SlotIcon, &mut SlotPop, &mut UiTransform)>) {
+    let dt = time.delta_secs();
+    for (s, mut pop, mut tf) in &mut q {
+        let has = game.inv.slots.get(s.0).copied().flatten().map(|st| (st.item, st.count));
+        if has != pop.had {
+            let more = match (pop.had, has) {
+                (Some((a, n)), Some((b, m))) => a != b || m > n,
+                (None, Some(_)) => true,
+                _ => false,
+            };
+            if more {
+                pop.t = 1.0;
+            }
+            pop.had = has;
+        }
+        if pop.t > 0.0 || tf.scale != Vec2::ONE {
+            pop.t = (pop.t - dt / 0.28).max(0.0);
+            tf.scale = Vec2::splat(1.0 + 0.38 * (pop.t * std::f32::consts::PI).sin());
+        }
+    }
+}
+
+fn update_slots(game: Res<Game>, mut icons: ResMut<Icons>, mut images: ResMut<Assets<Image>>, mut frames: Query<(&SlotFrame, &mut BorderColor, &mut BackgroundColor, &mut Node, &mut BoxShadow)>, mut imgs: Query<(&SlotIcon, &mut ImageNode, &mut Visibility)>) {
+    if !game.is_changed() {
+        return;
+    }
+    for (f, mut b, mut bg, mut n, mut sh) in &mut frames {
         let sel = f.0 == game.selected;
-        *b = BorderColor::all(if sel { HONEY_HI } else { Color::NONE });
-        bg.0 = if sel { Color::srgba(0.5, 0.34, 0.16, 0.95) } else { WOOD_DEEP };
+        *b = BorderColor::all(if sel { HONEY_HI } else { HONEY.with_alpha(0.16) });
+        bg.0 = if sel { Color::srgba(0.56, 0.38, 0.17, 0.98) } else { WOOD_DEEP };
+        // (the chosen place stands out: lifted a little, with a warm glow)
+        let top = px(if sel { -7 } else { 0 });
+        if n.top != top {
+            n.top = top;
+        }
+        *sh = if sel { BoxShadow::new(HONEY.with_alpha(0.55), px(0), px(0), px(1), px(9)) } else { BoxShadow::new(Color::NONE, px(0), px(0), px(0), px(0)) };
     }
     for (s, mut img, mut vis) in &mut imgs {
         match game.inv.slots.get(s.0).copied().flatten() {
@@ -517,6 +601,8 @@ pub struct HudPlugin;
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<HudDevice>()
+            .init_resource::<MoneyShown>()
+            .add_systems(Update, (money_roll, weather_sign, pop_slots).run_if(in_state(AppState::Playing)))
             .add_systems(OnEnter(AppState::Playing), spawn_hud)
             .add_systems(Update, (device_layout, update_hud, energy_bars, health_bar, update_slots, update_hints, hud_visibility, zone_name).run_if(in_state(AppState::Playing)));
     }

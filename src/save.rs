@@ -58,6 +58,12 @@ pub fn load(slot: usize) -> Result<Game, String> {
 
 /// Bring an older save up to date.
 pub(crate) fn migrate(mut g: Game) -> Game {
+    // (a farm from before the tale was told has had its first day, and knows how it came here)
+    if g.version < 2 {
+        g.guide = crate::game::story::GUIDE.len() as u8;
+        g.intro_seen = true;
+        g.heart_for_old_save();
+    }
     g.version = SAVE_VERSION;
     // (a game saved down in the mine goes on up on the island: the floor itself is not kept)
     g.mine.floor = 0;
@@ -122,5 +128,24 @@ mod tests {
         let g = migrate(g);
         assert_eq!(g.mine.floor, 0);
         assert!(g.mine.broken.is_empty());
+    }
+
+    #[test]
+    fn a_farm_from_before_the_tale_skips_the_first_day_and_gets_the_heart() {
+        let mut g = Game::new(1, "Test", "Hof", 0);
+        g.mine.treasure = true;
+        let mut v = serde_json::to_value(&g).unwrap();
+        // (as 3.0 wrote it: version 1, without the tale's fields)
+        let o = v.as_object_mut().unwrap();
+        o.insert("version".into(), 1.into());
+        for k in ["guide", "intro_seen", "beacon_lit"] {
+            o.remove(k);
+        }
+        let g = migrate(serde_json::from_value(v).unwrap());
+        assert!(g.intro_seen && g.guide as usize == crate::game::story::GUIDE.len());
+        assert_eq!(g.inv.count(crate::game::items::Item::EmberHeart), 1);
+        // (and only once)
+        let again = migrate(g.clone());
+        assert_eq!(again, g);
     }
 }

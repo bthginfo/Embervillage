@@ -48,6 +48,7 @@ impl Cat {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Shape {
     Hoe,
+    Heart,
     Can,
     Axe,
     Pick,
@@ -201,6 +202,7 @@ items! {
     Amethyst => ("Amethyst", "Ein violetter Kristall.", Gem, 100, 0, 0, Gem, 0xa060d8, 0xe0c0ff),
     Emerald => ("Smaragd", "Tiefgrün und kostbar.", Gem, 250, 0, 0, Gem, 0x30c060, 0xa0ffc0),
     Ruby => ("Rubin", "Funkelt wie Glut.", Gem, 250, 0, 0, Gem, 0xe02040, 0xffa0b0),
+    EmberHeart => ("Glutherz", "Das Herz des alten Leuchtfeuers. Es ist warm wie eine Hand.", Gem, 0, 0, 0, Heart, 0xff8a30, 0xffe090),
     Diamond => ("Diamant", "Der seltenste Fund.", Gem, 750, 0, 0, Gem, 0xe0f8ff, 0xffffff),
 
     // ------------------------------------------------------------------------------------------------ from below
