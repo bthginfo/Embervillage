@@ -22,6 +22,8 @@ pub enum Foe {
     Beetle,
     Spider,
     Skeleton,
+    /// the ember guardian at the bottom, watching over the old miners' cache
+    Guardian,
 }
 
 pub struct FoeDef {
@@ -43,7 +45,18 @@ impl Foe {
             Foe::Beetle => &FoeDef { name: "Panzerkäfer", hp: 40.0, dmg: 8.0, speed: 1.8, xp: 10, drop: Item::Slime },
             Foe::Spider => &FoeDef { name: "Grottenspinne", hp: 34.0, dmg: 10.0, speed: 2.8, xp: 12, drop: Item::SpiderSilk },
             Foe::Skeleton => &FoeDef { name: "Klappergerippe", hp: 60.0, dmg: 13.0, speed: 2.2, xp: 18, drop: Item::Bone },
+            Foe::Guardian => &FoeDef { name: "Glutwächter", hp: 700.0, dmg: 30.0, speed: 2.0, xp: 250, drop: Item::EmberCore },
         }
+    }
+
+    /// Its strength on a floor: deeper down, tougher (the guardian is as it is).
+    pub fn hp_at(self, level: u32) -> f32 {
+        if self == Foe::Guardian { self.def().hp } else { self.def().hp * (1.0 + level as f32 * 0.03) }
+    }
+
+    /// Its bite on a floor: from floor 10 on a little harder each floor.
+    pub fn dmg_at(self, level: u32) -> f32 {
+        if self == Foe::Guardian { self.def().dmg } else { self.def().dmg * (1.0 + level.saturating_sub(10) as f32 * 0.02) }
     }
 }
 
@@ -84,6 +97,8 @@ pub struct Floor {
     pub foes: Vec<((usize, usize), Foe)>,
     /// a floor with the lift (every fifth): no creatures
     pub rest: bool,
+    /// the old miners' cache, while it is still closed (only at the bottom)
+    pub cache: Option<(usize, usize)>,
 }
 
 fn idx(x: usize, y: usize) -> usize {
@@ -205,7 +220,7 @@ impl Floor {
             used.insert(k);
             foes.push((at(k), foe_for(level, &mut r)));
         }
-        Floor { level, wall, entry: at(entry), ladder: at(far), rocks, foes, rest }
+        Floor { level, wall, entry: at(entry), ladder: at(far), rocks, foes, rest, cache: None }
     }
 }
 
@@ -269,6 +284,11 @@ pub struct Mine {
     /// the old miners' cache at the bottom has been found
     #[serde(default)]
     pub treasure: bool,
+    /// the blows the creatures of this floor took (by index), and who is down
+    #[serde(default)]
+    pub foe_dmg: std::collections::BTreeMap<u32, f32>,
+    #[serde(default)]
+    pub slain: Vec<u32>,
 }
 
 /// The deepest the old miners dug: their cache waits there.
@@ -290,27 +310,109 @@ impl Game {
     }
 
     pub fn floor(&self) -> Option<Floor> {
-        (self.mine.floor > 0).then(|| Floor::generate(self.mine.floor, self.floor_seed()))
+        let mut f = (self.mine.floor > 0).then(|| Floor::generate(self.mine.floor, self.floor_seed()))?;
+        // (at the bottom, as long as the cache is there, its guardian waits halfway to the ladder)
+        if f.level == BOTTOM && !self.mine.treasure {
+            // (on open ground: no wall, no rock, not the way in or the ladder)
+            let free: Vec<(usize, usize)> = (0..SIZE * SIZE)
+                .map(|k| (k % SIZE, k / SIZE))
+                .filter(|c| !f.wall[idx(c.0, c.1)] && *c != f.entry && *c != f.ladder && !f.rocks.iter().any(|(p, _)| p == c))
+                .collect();
+            let near = |to: (usize, usize), skip: Option<(usize, usize)>| free.iter().copied().filter(|c| Some(*c) != skip).min_by_key(|c| c.0.abs_diff(to.0) + c.1.abs_diff(to.1));
+            let mid = ((f.entry.0 + f.ladder.0) / 2, (f.entry.1 + f.ladder.1) / 2);
+            let at = near(mid, None).unwrap_or(f.ladder);
+            // (the chest just behind it, two steps toward the ladder)
+            let step = |a: usize, b: usize| if b > a { a + (b - a).min(2) } else { a - (a - b).min(2) };
+            let behind = (step(at.0, f.ladder.0), step(at.1, f.ladder.1));
+            f.cache = near(behind, Some(at));
+            f.foes = vec![(at, Foe::Guardian)];
+            f.rest = false;
+        }
+        Some(f)
+    }
+
+    /// How much life a creature of this floor has left.
+    pub fn foe_hp(&self, i: u32) -> f32 {
+        self.floor().map_or(0.0, |f| self.hp_left(&f, i))
+    }
+
+    fn hp_left(&self, f: &Floor, i: u32) -> f32 {
+        let Some((_, foe)) = f.foes.get(i as usize) else { return 0.0 };
+        if self.mine.slain.contains(&i) {
+            return 0.0;
+        }
+        (foe.hp_at(f.level) - self.mine.foe_dmg.get(&i).copied().unwrap_or(0.0)).max(0.0)
+    }
+
+    /// A swing of the sword: the creatures in reach (the world says which) take the blow.
+    pub(super) fn swing(&mut self, hit: u64, ev: &mut Vec<Ev>) -> Result<(), No> {
+        let Some(f) = self.floor() else { return no("Hier gibt es nichts zu bekämpfen.") };
+        if self.in_hand().map(|s| s.item) != Some(Item::Sword) {
+            return no("Dafür brauchst du das Schwert in der Hand.");
+        }
+        // (worn out, the blade still swings, but only weakly)
+        let tired = self.energy <= 0.0;
+        if !tired && !self.has_talent(Talent::Klingenmeister) {
+            self.energy = (self.energy - 0.8).max(0.0);
+        }
+        let dmg = self.sword_damage() * if tired { 0.4 } else { 1.0 };
+        for i in (0..64u32).filter(|i| hit & (1u64 << i) != 0) {
+            let Some((_, foe)) = f.foes.get(i as usize).copied() else { continue };
+            if self.hp_left(&f, i) <= 0.0 {
+                continue;
+            }
+            *self.mine.foe_dmg.entry(i).or_insert(0.0) += dmg;
+            if self.hp_left(&f, i) <= 0.0 {
+                self.mine.slain.push(i);
+                ev.push(Ev::FoeDown(i));
+                self.slay(foe, ev);
+                if foe == Foe::Guardian {
+                    self.open_cache(ev);
+                }
+            } else {
+                ev.push(Ev::FoeHit(i));
+            }
+        }
+        Ok(())
+    }
+
+    /// A creature bites (the world says when it is close enough).
+    pub(super) fn bitten(&mut self, i: u32, ev: &mut Vec<Ev>) {
+        let Some(f) = self.floor() else { return };
+        let Some((_, foe)) = f.foes.get(i as usize).copied() else { return };
+        if self.hp_left(&f, i) > 0.0 {
+            self.hurt(foe.dmg_at(f.level), ev);
+        }
+    }
+
+    /// The old miners' cache: once, when its guardian is beaten.
+    fn open_cache(&mut self, ev: &mut Vec<Ev>) {
+        if self.mine.treasure {
+            return;
+        }
+        self.mine.treasure = true;
+        for st in [Stack::new(Item::EmberBar, 3), Stack::new(Item::Diamond, 2), Stack::new(Item::Coins, 1)] {
+            self.give(st, ev);
+        }
+        self.money += 10_000;
+        self.stats.earned += 10_000;
+        ev.push(Ev::Money(10_000));
+        ev.push(Ev::CacheOpened);
+        ev.push(Ev::Note("Der Glutwächter fällt – dahinter die Kiste der alten Bergleute! Glutbarren, Diamanten und 10.000 Taler.".into()));
     }
 
     fn go_floor(&mut self, f: u32, ev: &mut Vec<Ev>) {
         self.mine.floor = f;
         self.mine.broken.clear();
         self.mine.hits.clear();
+        self.mine.foe_dmg.clear();
+        self.mine.slain.clear();
         if f > self.mine.deepest {
             self.mine.deepest = f;
         }
         ev.push(Ev::Floor(f));
-        // (at the bottom: the old miners' cache, once)
-        if f >= BOTTOM && !self.mine.treasure {
-            self.mine.treasure = true;
-            for st in [Stack::new(Item::EmberBar, 3), Stack::new(Item::Diamond, 2), Stack::new(Item::Coins, 1)] {
-                self.give(st, ev);
-            }
-            self.money += 10_000;
-            self.stats.earned += 10_000;
-            ev.push(Ev::Money(10_000));
-            ev.push(Ev::Note("Auf Ebene 50: die Kiste der alten Bergleute! Glutbarren, Diamanten und 10.000 Taler.".into()));
+        if f == BOTTOM && !self.mine.treasure {
+            ev.push(Ev::Note("Ein Glutwächter bewacht hier die Kiste der alten Bergleute!".into()));
         }
     }
 
@@ -344,6 +446,8 @@ impl Game {
         self.mine.floor = 0;
         self.mine.broken.clear();
         self.mine.hits.clear();
+        self.mine.foe_dmg.clear();
+        self.mine.slain.clear();
         ev.push(Ev::Floor(0));
     }
 
@@ -574,8 +678,43 @@ mod bottom_tests {
     use super::*;
     use crate::game::Cmd;
 
+    fn sword_for(g: &mut Game) {
+        g.inv.slots[0] = Some(Stack::new(Item::Sword, 1));
+        g.selected = 0;
+        g.tools.sword = 4;
+    }
+
     #[test]
-    fn the_bottom_holds_a_cache_once() {
+    fn the_view_takes_its_floor_from_the_game() {
+        // (one source of truth: the 3D mine must show the floor the game plays, guardian and chest included)
+        let view = include_str!("../below.rs");
+        assert!(!view.contains("Floor::generate"), "below.rs builds its own floor: use game.floor()");
+        assert!(view.contains("game.floor()"));
+    }
+
+    #[test]
+    fn guardian_and_chest_stand_on_free_ground() {
+        for seed in 0..40u64 {
+            let mut g = Game::new(seed, "T", "H", 0);
+            g.mine.floor = BOTTOM;
+            g.mine.visits = seed as u32 % 7;
+            let f = g.floor().unwrap();
+            let at = f.foes[0].0;
+            let chest = f.cache.expect("a closed cache shows a chest");
+            for c in [at, chest] {
+                assert!(!f.is_wall(c.0 as i32, c.1 as i32), "seed {seed}");
+                assert!(!f.rocks.iter().any(|(p, _)| *p == c), "seed {seed}: on a rock");
+                assert!(c != f.entry && c != f.ladder, "seed {seed}");
+            }
+            assert_ne!(at, chest);
+            assert!(at.0.abs_diff(chest.0) + at.1.abs_diff(chest.1) <= 6, "seed {seed}: the chest stands right behind its guardian");
+            g.mine.treasure = true;
+            assert!(g.floor().unwrap().cache.is_none(), "an opened cache is gone");
+        }
+    }
+
+    #[test]
+    fn a_guardian_keeps_the_cache_at_the_bottom() {
         let mut g = Game::new(2, "T", "H", 0);
         g.clock = 10 * 60;
         g.mine.deepest = BOTTOM - 1;
@@ -584,13 +723,67 @@ mod bottom_tests {
         let money = g.money;
         g.apply(Cmd::Descend).unwrap();
         assert_eq!(g.mine.floor, BOTTOM);
-        assert!(g.mine.treasure);
+        assert!(!g.mine.treasure, "not before the guardian is down");
+        let f = g.floor().unwrap();
+        assert_eq!(f.foes.len(), 1);
+        assert_eq!(f.foes[0].1, Foe::Guardian);
+        assert!(!f.is_wall(f.foes[0].0 .0 as i32, f.foes[0].0 .1 as i32));
+        sword_for(&mut g);
+        let mut swings = 0;
+        while !g.mine.treasure {
+            let ev = g.apply(Cmd::Swing(1)).unwrap();
+            swings += 1;
+            assert!(swings < 100);
+            if !g.mine.treasure {
+                assert!(ev.contains(&Ev::FoeHit(0)));
+            } else {
+                assert!(ev.contains(&Ev::FoeDown(0)) && ev.contains(&Ev::CacheOpened));
+            }
+        }
+        assert!(swings > 5, "a real fight: {swings} swings");
         assert!(g.money >= money + 10_000);
         assert!(g.inv.has(Item::EmberBar, 3));
-        // only once
+        // only once: the floor is quiet now
         g.mine.floor = BOTTOM - 1;
         let money = g.money;
         g.apply(Cmd::Descend).unwrap();
+        assert!(g.floor().unwrap().foes.is_empty());
         assert_eq!(g.money, money);
+    }
+
+    #[test]
+    fn blows_and_bites_are_counted_by_the_game() {
+        let mut g = Game::new(5, "T", "H", 0);
+        g.clock = 10 * 60;
+        g.mine.deepest = 30;
+        g.apply(Cmd::EnterMine(1)).unwrap();
+        sword_for(&mut g);
+        let f = g.floor().unwrap();
+        assert!(!f.foes.is_empty());
+        let full = g.foe_hp(0);
+        assert_eq!(full, f.foes[0].1.hp_at(1));
+        let energy = g.energy;
+        g.apply(Cmd::Swing(1)).unwrap();
+        assert!(g.foe_hp(0) < full);
+        assert!(g.energy < energy, "a swing tires");
+        // until it is down: a down one neither bites nor takes blows
+        while g.foe_hp(0) > 0.0 {
+            g.apply(Cmd::Swing(1)).unwrap();
+        }
+        assert!(g.mine.slain.contains(&0));
+        let health = g.health;
+        g.apply(Cmd::Bite(0)).unwrap();
+        assert_eq!(g.health, health);
+        assert!(!g.apply(Cmd::Swing(1)).unwrap().contains(&Ev::FoeDown(0)));
+        // a living one bites
+        if f.foes.len() > 1 {
+            g.apply(Cmd::Bite(1)).unwrap();
+            assert!(g.health < health);
+        }
+        // deeper down they bite harder
+        assert!(Foe::Skeleton.dmg_at(40) > Foe::Skeleton.dmg_at(5));
+        // without the sword in hand, no swing
+        g.selected = 3;
+        assert!(g.apply(Cmd::Swing(2)).is_err());
     }
 }

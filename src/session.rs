@@ -119,6 +119,13 @@ fn apply_commands(
                         Ev::Decorated => {
                             toasts.write(Toast::info("Greta hat dein Haus verschönert."));
                         }
+                        Ev::FestivalDay(f) => {
+                            let sub = if *f == crate::game::festival::Festival::Lights { format!("{} Dein Wichtel: {}.", f.about(), game.wichtel().name()) } else { f.about().to_string() };
+                            toasts.write(Toast::banner(&format!("Heute: {}!", f.name()), &sub));
+                        }
+                        Ev::CacheOpened => {
+                            toasts.write(Toast::banner("Die Kiste der alten Bergleute!", "Der Glutwächter ist besiegt."));
+                        }
                         Ev::KnockedOut => {
                             toasts.write(Toast::banner("Ohnmächtig …", "Jemand hat dich nach Hause gebracht."));
                         }

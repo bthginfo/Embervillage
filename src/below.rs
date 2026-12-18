@@ -65,7 +65,9 @@ struct CaveThing;
 #[derive(Component)]
 pub struct FoeBody {
     pub foe: Foe,
-    pub hp: f32,
+    /// its index on the floor (the game keeps its life)
+    pub i: u32,
+    pub down: bool,
     pub bite: f32,
     pub home: Vec2,
     /// pushed back after a blow
@@ -121,7 +123,8 @@ fn sync_floor(
         set_open(None, &[]);
         return;
     }
-    let f = Floor::generate(level, seed);
+    // (from the game: it knows what is on the floor, the guardian at the bottom too)
+    let Some(f) = game.floor() else { return };
     set_open(Some(&f), &game.mine.broken);
     // the floor and the walls (walls only where they face the open)
     let mut ground = MeshBuf::default();
@@ -209,7 +212,10 @@ fn sync_floor(
         commands.spawn((Mesh3d(meshes.add(mb.build())), MeshMaterial3d(mats.plain.clone()), Transform::from_xyz(p.x, 0.0, p.y), CaveThing, DespawnOnExit(AppState::Playing)));
     }
     // the creatures
-    for (c, foe) in &f.foes {
+    for (i, (c, foe)) in f.foes.iter().enumerate() {
+        if game.mine.slain.contains(&(i as u32)) {
+            continue;
+        }
         let p = cell_center(*c);
         let model = match foe {
             Foe::Slug => Model::Slug,
@@ -217,14 +223,41 @@ fn sync_floor(
             Foe::Beetle => Model::Beetle,
             Foe::Spider => Model::Spider,
             Foe::Skeleton => Model::SkeletonMinion,
+            Foe::Guardian => Model::SkeletonWarrior,
         };
         let root = commands
-            .spawn((Transform::from_xyz(p.x, 0.0, p.y), Visibility::default(), FoeBody { foe: *foe, hp: foe.def().hp * (1.0 + level as f32 * 0.03), bite: 0.0, home: p, knock: Vec2::ZERO }, AnimCtl::default(), CaveThing, DespawnOnExit(AppState::Playing)))
+            .spawn((Transform::from_xyz(p.x, 0.0, p.y), Visibility::default(), FoeBody { foe: *foe, i: i as u32, down: false, bite: 0.0, home: p, knock: Vec2::ZERO }, AnimCtl::default(), CaveThing, DespawnOnExit(AppState::Playing)))
             .id();
-        spawn_visual(&mut commands, &server, &fa, root, model, if *foe == Foe::Skeleton { 0.9 } else { 1.0 }, Look::default());
+        let (scale, look) = match foe {
+            Foe::Skeleton => (0.9, Look::default()),
+            // (the guardian: big, and glowing like the embers it keeps)
+            Foe::Guardian => (1.8, Look { tint: Some(Color::srgb(1.0, 0.55, 0.3)), ..default() }),
+            _ => (1.0, Look::default()),
+        };
+        spawn_visual(&mut commands, &server, &fa, root, model, scale, look);
+        if *foe == Foe::Guardian {
+            commands.spawn((PointLight { color: Color::srgb(1.0, 0.5, 0.2), intensity: 400_000.0, range: 12.0, ..default() }, Transform::from_xyz(0.0, 2.5, 0.0), ChildOf(root)));
+        }
+    }
+    // the old miners' chest, while it is closed
+    if let Some(c) = f.cache {
+        let p = cell_center(c);
+        let face = (cell_center(f.entry) - p).normalize_or_zero();
+        commands.spawn((
+            WorldAssetRoot(server.load(GltfAssetLabel::Scene(0).from_asset("models/dungeon/chest_gold.glb"))),
+            Transform::from_xyz(p.x, 0.0, p.y).with_rotation(Quat::from_rotation_y(face.x.atan2(face.y))).with_scale(Vec3::splat(1.3)),
+            CacheChest,
+            CaveThing,
+            DespawnOnExit(AppState::Playing),
+        ));
+        commands.spawn((PointLight { color: Color::srgb(1.0, 0.8, 0.4), intensity: 120_000.0, range: 6.0, ..default() }, Transform::from_xyz(p.x, 1.5, p.y), CacheChest, CaveThing, DespawnOnExit(AppState::Playing)));
     }
     shown.floor = Some(f);
 }
+
+/// The chest at the bottom of the mine.
+#[derive(Component)]
+struct CacheChest;
 
 /// Put the player where the floor's way in is (or at the mine's door when they came up).
 fn move_player_with_floor(mut events: MessageReader<GameEvent>, shown: Res<Shown>, game: Res<Game>, door: Option<Res<MineDoor>>, terrain: Res<crate::world::terrain::Terrain>, mut q: Query<(&mut Transform, &mut Mover), With<Player>>) {
@@ -246,7 +279,7 @@ fn move_player_with_floor(mut events: MessageReader<GameEvent>, shown: Res<Shown
         (d + Vec2::new(0.0, 2.5), Vec2::Y)
     } else {
         // (the floor is made from the game state of this frame: work it out here, the same way)
-        let fl = Floor::generate(game.mine.floor, game.floor_seed());
+        let Some(fl) = game.floor() else { return };
         let _ = &shown;
         (cell_center(fl.entry) + Vec2::new(0.0, 0.0), (cell_center(fl.ladder) - cell_center(fl.entry)).normalize_or(Vec2::Y))
     };
@@ -265,7 +298,7 @@ fn foes_act(time: Res<Time>, mut cmds: MessageWriter<PlayerCommand>, player: Que
     let Ok(ptf) = player.single() else { return };
     let pp = flat(ptf.translation);
     for (mut tf, mut fb, mut anim) in &mut q {
-        if fb.hp <= 0.0 {
+        if fb.down {
             continue;
         }
         let d = fb.foe.def();
@@ -274,12 +307,14 @@ fn foes_act(time: Res<Time>, mut cmds: MessageWriter<PlayerCommand>, player: Que
         let to = pp - p;
         let l = to.length();
         let mut np = p;
+        // (the guardian keeps to its chest: it comes only for who comes close)
+        let (aggro, stop) = if fb.foe == Foe::Guardian { (7.0, 1.8) } else { (10.0, 1.0) };
         if fb.knock.length() > 0.05 {
             np += fb.knock * dt * 8.0;
             fb.knock *= (1.0 - dt * 8.0).max(0.0);
-        } else if l < 10.0 && l > 1.0 {
+        } else if l < aggro && l > stop {
             np += to / l * d.speed * dt;
-        } else if l >= 10.0 && p.distance(fb.home) > 1.0 {
+        } else if l >= aggro && p.distance(fb.home) > 1.0 {
             np += (fb.home - p).normalize() * d.speed * 0.5 * dt;
         }
         if walkable(np) {
@@ -287,14 +322,15 @@ fn foes_act(time: Res<Time>, mut cmds: MessageWriter<PlayerCommand>, player: Que
         }
         let moving = np.distance(p) > 1e-3;
         anim.speed = if moving { d.speed } else { 0.0 };
-        if l > 1e-3 && l < 10.0 {
+        if l > 1e-3 && l < aggro {
             tf.rotation = Quat::from_rotation_y(to.x.atan2(to.y));
         }
-        if l < 1.3 && fb.bite <= 0.0 && *grace <= 0.0 {
+        let reach = if fb.foe == Foe::Guardian { 2.2 } else { 1.3 };
+        if l < reach && fb.bite <= 0.0 && *grace <= 0.0 {
             fb.bite = 1.3;
             *grace = 0.9;
             anim.trigger(Anim::Stab);
-            cmds.write(PlayerCommand(Cmd::Hurt(d.dmg)));
+            cmds.write(PlayerCommand(Cmd::Bite(fb.i)));
         }
     }
 }
@@ -302,12 +338,11 @@ fn foes_act(time: Res<Time>, mut cmds: MessageWriter<PlayerCommand>, player: Que
 /// The sword: X in the mine swings it; what is in front takes the blow.
 #[allow(clippy::too_many_arguments)]
 fn sword(
-    mut commands: Commands,
     mut controls: ResMut<crate::input::Controls>,
     game: Res<Game>,
     mut cmds: MessageWriter<PlayerCommand>,
     mut player: Query<(&Transform, &mut Mover, &mut AnimCtl), (With<Player>, Without<FoeBody>)>,
-    mut q: Query<(Entity, &Transform, &mut FoeBody, &mut AnimCtl), Without<Player>>,
+    mut q: Query<(&Transform, &mut FoeBody), Without<Player>>,
 ) {
     if game.mine.floor == 0 || game.in_hand().map(|s| s.item) != Some(Item::Sword) {
         return;
@@ -320,26 +355,46 @@ fn sword(
     anim.trigger(Anim::Slice);
     anim.rate = 1.5;
     mv.busy = 0.35;
-    // (worn out, the blade still swings, but only weakly)
-    let tired = game.energy <= 0.0;
-    if !tired && !game.has_talent(crate::game::talents::Talent::Klingenmeister) {
-        cmds.write(PlayerCommand(Cmd::Tire(0.8)));
-    }
+    // (what is in front takes the blow: the game counts it, the world only pushes back)
     let pp = flat(ptf.translation);
     let f = mv.facing.normalize_or_zero();
-    let dmg = game.sword_damage() * if tired { 0.4 } else { 1.0 };
-    for (e, tf, mut fb, mut fa) in &mut q {
-        if fb.hp <= 0.0 {
+    let mut hit = 0u64;
+    for (tf, mut fb) in &mut q {
+        if fb.down {
             continue;
         }
         let d = flat(tf.translation) - pp;
-        if d.length() < 2.2 && (d.length() < 0.7 || d.normalize().dot(f) > 0.25) {
-            fb.hp -= dmg;
-            fb.knock = d.normalize_or_zero() * 1.2;
-            if fb.hp <= 0.0 {
+        let reach = if fb.foe == Foe::Guardian { 3.0 } else { 2.2 };
+        if d.length() < reach && (d.length() < 0.7 || d.normalize().dot(f) > 0.25) && fb.i < 64 {
+            hit |= 1 << fb.i;
+            fb.knock = d.normalize_or_zero() * if fb.foe == Foe::Guardian { 0.3 } else { 1.2 };
+        }
+    }
+    cmds.write(PlayerCommand(Cmd::Swing(hit)));
+}
+
+/// The game says who took a blow and who is down: they flinch or fall.
+fn foes_hit(mut commands: Commands, mut events: MessageReader<GameEvent>, mut q: Query<(Entity, &mut FoeBody, &mut AnimCtl)>, chest: Query<Entity, With<CacheChest>>) {
+    for GameEvent(e) in events.read() {
+        let (i, down) = match e {
+            Ev::CacheOpened => {
+                for c in &chest {
+                    commands.entity(c).despawn();
+                }
+                continue;
+            }
+            Ev::FoeHit(i) => (*i, false),
+            Ev::FoeDown(i) => (*i, true),
+            _ => continue,
+        };
+        for (ent, mut fb, mut fa) in &mut q {
+            if fb.i != i || fb.down {
+                continue;
+            }
+            if down {
+                fb.down = true;
                 fa.trigger(Anim::Death);
-                cmds.write(PlayerCommand(Cmd::Slay(fb.foe)));
-                commands.entity(e).insert(Dying(0.9));
+                commands.entity(ent).insert(Dying(0.9));
             } else {
                 fa.trigger(Anim::Hit);
             }
@@ -443,7 +498,7 @@ impl Plugin for BelowPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Shown>()
             .add_systems(OnEnter(AppState::Playing), (reset, place_mine_door))
-            .add_systems(Update, (sync_floor, move_player_with_floor, shake_rocks, dying).run_if(in_state(AppState::Playing)).after(crate::session::SessionSet))
+            .add_systems(Update, (sync_floor, move_player_with_floor, shake_rocks, foes_hit, dying).run_if(in_state(AppState::Playing)).after(crate::session::SessionSet))
             .add_systems(Update, (foes_act, sword).run_if(sim_running).run_if(in_state(AppState::Playing)).before(crate::player::PlayerSet));
     }
 }

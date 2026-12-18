@@ -148,7 +148,7 @@ impl Game {
     }
 
     fn carpenter_open(&self) -> Result<(), No> {
-        if !ShopId::Carpenter.open(self.hour(), self.weekday_n()) {
+        if !self.shop_open(ShopId::Carpenter) {
             return no("Die Schreinerei hat geschlossen.");
         }
         Ok(())

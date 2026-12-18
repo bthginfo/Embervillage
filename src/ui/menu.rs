@@ -134,9 +134,6 @@ fn map_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, map: Opti
                 label(m, l.pos, l.name, 13.0, CREAM);
             }
             // the people one has business with
-            let hour = game.hour();
-            let wd = game.weekday_n();
-            let wet = game.weather.wets();
             let story = game.quests.story_ready.then(|| crate::game::quests::STORY.get(game.quests.story).map(|s| s.giver)).flatten();
             if let Some(out) = out {
                 for n in Npc::ALL {
@@ -145,7 +142,7 @@ fn map_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, map: Opti
                     if !wants && met {
                         continue;
                     }
-                    let at = crate::npcview::spot_pos(n, n.spot(hour, wd, wet), out);
+                    let at = crate::npcview::spot_pos(n, game.npc_spot(n), out);
                     mark(m, at, 8.0, if wants { HONEY_HI } else { CREAM_DIM });
                     if wants {
                         label(m, at, &format!("{} !", n.name()), 13.0, HONEY_HI);
@@ -226,7 +223,7 @@ pub fn item_info(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, st:
                 return;
             };
             let d = st.item.def();
-            let name = if st.item.is_tool() && game.tools.of(st.item) > 0 { format!("{} ({})", d.name, crate::game::tool_level_name(game.tools.of(st.item))) } else { d.name.to_string() };
+            let name = if st.item.is_tool() && game.tools.of(st.item) > 0 { crate::game::tool_full_name(st.item, game.tools.of(st.item)) } else { d.name.to_string() };
             c.spawn(text(ga, name, FontKind::Bold, 20.0, INK));
             let q = match st.q {
                 1 => " · Silberqualität",
@@ -686,6 +683,18 @@ fn journal_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, devic
             c.spawn(text(ga, format!("{} · {}/{} · Lohn {} · noch {}", r.text(), have.min(r.count), r.count, super::money(r.reward), if left == 1 { "1 Tag".to_string() } else { format!("{left} Tage") }), FontKind::Ui, 16.0, if have >= r.count { LEAF } else { CREAM }));
         }
         c.spawn(text(ga, format!("Erfüllte Bitten: {}", game.quests.requests_done), FontKind::Ui, 14.0, CREAM_DIM));
+        // (the next festival, and in winter who gets a gift from you)
+        let (f, days) = game.next_festival();
+        let when = match days {
+            0 => "heute, 9–22 Uhr auf dem Dorfplatz".to_string(),
+            1 => "morgen".to_string(),
+            d => format!("in {d} Tagen ({}. {})", f.day(), f.season().name()),
+        };
+        c.spawn(text(ga, format!("Nächstes Fest: {} – {when}", f.name()), FontKind::Ui, 15.0, if days == 0 { HONEY_HI } else { CREAM }));
+        if days <= 7 {
+            let extra = if f == crate::game::festival::Festival::Lights { format!(" Dein Wichtel: {}.", game.wichtel().name()) } else { String::new() };
+            c.spawn(text(ga, format!("   {}{extra}", f.about()), FontKind::Ui, 14.0, CREAM_DIM));
+        }
         let favors = game.favors_open();
         if !favors.is_empty() {
             c.spawn(Node { height: px(6), ..default() });

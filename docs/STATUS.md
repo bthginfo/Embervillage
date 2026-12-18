@@ -45,16 +45,33 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
   - Geräte nehmen die Ware aus der Hand. Melone und Kürbis kommen nicht ins Einmachglas.
   - Alte Spielstände füllen das Sammelbuch beim Laden.
 
+- **v2.0** Feste, Herzensszenen, Endgegner
+  - Vier Feste im Jahr auf dem Dorfplatz:
+    - Frühlingsmarkt (13. Frühling): Hannes Marktstand mit Samen aller Jahreszeiten und schönen Dingen.
+    - Sommerfest (20. Sommer): eine Zutat in Oles Suppentopf; je besser, desto mehr freut sich das ganze Dorf.
+    - Erntefest (22. Herbst): Albrecht prämiert die schönste Ernte (Feldfrüchte, Gesammeltes, Fisch, Tierisches, Eingemachtes; Preise bis 3.000 T und eine Kürbislaterne).
+    - Lichterfest (25. Winter): Wichteln mit einer ausgelosten Person, die auch etwas zurückschenkt.
+    - An Festtagen sind alle von 9 bis 22 Uhr auf dem Platz, und die Läden haben zu (die Leute sagen es). Alle haben eigene Festsätze, über der zuständigen Person steht „(Fest)“.
+    - Der Platz ist geschmückt (Fahnen, Lichter, Zelt oder Tische). Das Tagebuch zeigt das nächste Fest, am Morgen davor kommt ein Hinweis.
+  - Herzensszenen: Bei 4, 8 und 10 Herzen erzählt jede Person etwas Eigenes (27 Szenen, höchstens eine pro Person und Tag; B blättert weiter). Bei 8 und 10 Herzen gibt es meist ein Geschenk.
+  - Ab 7 Herzen geben Ladenbesitzer 10 % Rabatt auf Waren (im Laden angezeigt), und Freunde schenken morgens öfter etwas.
+  - Mine:
+    - Auf Ebene 50 bewacht ein Glutwächter die sichtbare Kiste der alten Bergleute. Er beißt weiter und stärker als andere Wesen.
+    - Tiefer unten beißen die Wesen stärker.
+    - Der Kampf (Treffer, Leben, Bisse) wird jetzt im Spielmodul gerechnet und ist getestet.
+    - Die Mine ist heller.
+  - Namensschilder stehen über den Köpfen. Der Ortsname hinterlässt beim Ausblenden keinen dunklen Schatten mehr.
+
 ## Offen / bekannt
 
 - Tags `v*` lassen sich aus dieser Umgebung nicht pushen (nur der Arbeitszweig). APKs: Workflow „Android APK“ von Hand starten (Artefakte), oder Tag selbst setzen.
 - Startbildschirm-Symbole sind noch die von Emberwake.
-- Herzen 7–10 bewirken noch nichts (Herzensereignisse und Feste: v2).
-- Kampf liegt noch in der Darstellung (`below.rs`), nicht im Spielmodul (v2).
-- Bäume zwischen Kamera und Figur verdecken sie manchmal, und die Mine ist sehr dunkel (v2).
+- Baumstämme und Dächer zwischen Kamera und Figur verdecken sie manchmal (die Kronen werden schon ausgeblendet).
+- Tierkauf und Stallbau prüfen die Öffnungszeit nur in der Oberfläche (v3).
+- Beim Sommerfest steht ein Fass statt eines Suppentopfs.
 - Für einen Store fehlen: englische Texte, eigener Signierschlüssel als Secret, Datenschutzangaben.
 
 ## Tests
 
-- `cargo test`: 84 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang).
-- Bots `farm`, `village`, `mine`, `home`, `work`, `friends` mit Screenshots geprüft.
+- `cargo test`: 95 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge).
+- Bots `farm`, `village`, `mine`, `home`, `work`, `friends`, `fest`, `guard` mit Screenshots geprüft.

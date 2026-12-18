@@ -13,6 +13,8 @@ pub enum ShopId {
     Carpenter,
     Tavern,
     Ranch,
+    /// the stand at the spring market (only on that day; not among [`ShopId::ALL`])
+    Market,
 }
 
 impl ShopId {
@@ -25,6 +27,7 @@ impl ShopId {
             ShopId::Carpenter => "Schreinerei",
             ShopId::Tavern => "Zur Tafelrunde",
             ShopId::Ranch => "Martas Tierhof",
+            ShopId::Market => "Marktstand",
         }
     }
 
@@ -35,6 +38,7 @@ impl ShopId {
             ShopId::Carpenter => Npc::Greta,
             ShopId::Tavern => Npc::Ole,
             ShopId::Ranch => Npc::Marta,
+            ShopId::Market => Npc::Hanne,
         }
     }
 
@@ -54,6 +58,7 @@ impl ShopId {
             ShopId::Smithy => "9–17 Uhr, sonntags zu",
             ShopId::Tavern => "11–22 Uhr",
             ShopId::Ranch => "8–16 Uhr, sonntags zu",
+            ShopId::Market => "nur am Frühlingsmarkt",
         }
     }
 
@@ -87,6 +92,7 @@ impl ShopId {
             }
             ShopId::Tavern => vec![Item::Tea, Item::Omelet, Item::BakedPotato, Item::VeggieSoup, Item::MushroomPan],
             ShopId::Ranch => vec![Item::Hay],
+            ShopId::Market => return super::festival::market_stock(season),
         };
         items.into_iter().map(|i| (i, price(i))).collect()
     }
@@ -102,6 +108,7 @@ impl ShopId {
             ShopId::Carpenter => matches!(it.cat(), Cat::Resource | Cat::Furniture),
             ShopId::Tavern => matches!(it.cat(), Cat::Fish | Cat::Food | Cat::Crop),
             ShopId::Ranch => matches!(it.cat(), Cat::Animal | Cat::Artisan),
+            ShopId::Market => false,
         }
     }
 }
@@ -112,12 +119,34 @@ pub fn price(it: Item) -> u32 {
     if d.buy > 0 { d.buy } else { (d.sell * 5 / 2).max(5) }
 }
 
+/// Good friends of a shopkeeper (seven hearts) pay a tenth less.
+pub const FRIEND_HEARTS: u32 = 7;
+
 impl Game {
+    /// Is the shop open now? (on a festival day the shops close, and the market stand opens)
+    pub fn shop_open(&self, shop: ShopId) -> bool {
+        match shop {
+            ShopId::Market => self.festival_now() == Some(super::festival::Festival::Market),
+            _ => self.festival_now().is_none() && shop.open(self.hour(), self.weekday_n()),
+        }
+    }
+
+    /// A good friend of the keeper pays a tenth less for the goods (not for animals, upgrades or building).
+    pub fn friend_discount(&self, shop: ShopId) -> bool {
+        shop != ShopId::Market && self.bond(shop.keeper()).hearts() >= FRIEND_HEARTS
+    }
+
+    /// What it sells now, at the price for this player.
+    pub fn shop_stock(&self, shop: ShopId) -> Vec<(Item, u32)> {
+        let friend = self.friend_discount(shop);
+        shop.stock(self.season()).into_iter().map(|(i, p)| (i, if friend { (p * 9).div_ceil(10) } else { p })).collect()
+    }
+
     pub(super) fn buy(&mut self, shop: ShopId, item: Item, count: u32, ev: &mut Vec<Ev>) -> Result<(), No> {
-        if !shop.open(self.hour(), self.day % 7) {
+        if !self.shop_open(shop) {
             return no(format!("{} hat geschlossen ({}).", shop.name(), shop.hours()));
         }
-        let Some((_, each)) = shop.stock(self.season()).into_iter().find(|(i, _)| *i == item) else {
+        let Some((_, each)) = self.shop_stock(shop).into_iter().find(|(i, _)| *i == item) else {
             return no("Das gibt es hier gerade nicht.");
         };
         let count = count.max(1);
@@ -138,7 +167,7 @@ impl Game {
     }
 
     pub(super) fn sell(&mut self, shop: ShopId, slot: usize, count: u32, ev: &mut Vec<Ev>) -> Result<(), No> {
-        if !shop.open(self.hour(), self.day % 7) {
+        if !self.shop_open(shop) {
             return no(format!("{} hat geschlossen.", shop.name()));
         }
         let Some(st) = self.inv.slots.get(slot).copied().flatten() else { return no("Da ist nichts.") };
@@ -183,7 +212,7 @@ pub fn bar_of(ore: Item) -> Option<Item> {
 
 impl Game {
     pub(super) fn upgrade(&mut self, tool: Item, ev: &mut Vec<Ev>) -> Result<(), No> {
-        if !ShopId::Smithy.open(self.hour(), self.day % 7) {
+        if !self.shop_open(ShopId::Smithy) {
             return no("Die Schmiede hat geschlossen.");
         }
         if !UPGRADABLE.contains(&tool) {
@@ -213,7 +242,7 @@ impl Game {
     }
 
     pub(super) fn smelt(&mut self, ore: Item, ev: &mut Vec<Ev>) -> Result<(), No> {
-        if !ShopId::Smithy.open(self.hour(), self.day % 7) {
+        if !self.shop_open(ShopId::Smithy) {
             return no("Die Schmiede hat geschlossen.");
         }
         let Some(bar) = bar_of(ore) else { return no("Das lässt sich nicht schmelzen.") };

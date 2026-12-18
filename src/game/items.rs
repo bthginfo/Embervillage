@@ -229,7 +229,7 @@ items! {
     Trout => ("Forelle", "Aus Teich, See oder Meer.", Fish, 45, 0, 4, Fish, 0xc8a0a0, 0x7a8a6a),
     Perch => ("Barsch", "Aus dem Spiegelsee.", Fish, 35, 0, 4, Fish, 0x8ab060, 0xe08040),
     Carp => ("Karpfen", "Gemütlich und rund.", Fish, 25, 0, 3, Fish, 0xb8a060, 0x8a7040),
-    Salmon => ("Lachs", "Zieht im Herbst die Bäche hinauf.", Fish, 70, 0, 5, Fish, 0xe89070, 0x8a8aa0),
+    Salmon => ("Lachs", "Kommt im Herbst aus dem Meer in den See.", Fish, 70, 0, 5, Fish, 0xe89070, 0x8a8aa0),
     Herring => ("Hering", "Aus dem Meer.", Fish, 25, 0, 3, Fish, 0xa8b8d0, 0x5a6a8a),
     Eel => ("Aal", "Nachts im Moor.", Fish, 90, 0, 5, Fish, 0x5a6a4a, 0x3a4a3a),
     Goldfin => ("Goldflosse", "Eine Legende im Spiegelsee.", Fish, 800, 0, 30, Fish, 0xf8c830, 0xff8a30),

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0 (2026-12-18)
+
+- Vier Feste im Jahr auf dem geschmückten Dorfplatz: Frühlingsmarkt, Sommerfest mit Oles Suppentopf, Erntefest mit Preisen, Lichterfest mit Wichteln
+- Herzensszenen bei 4, 8 und 10 Herzen für alle neun Bewohner (B blättert weiter, eine pro Person und Tag)
+- Freundschaftsrabatt von 10 % ab 7 Herzen, im Laden angezeigt
+- Glutwächter auf Ebene 50 bewacht die sichtbare Kiste der alten Bergleute
+- Kampf, Treffer und Bisse werden im Spielmodul gerechnet, tiefer unten beißen Wesen stärker
+- Festsätze für alle, „(Fest)“ über der zuständigen Person, Läden erklären, warum sie zu sind
+- hellere Mine, Werkzeugnamen wie „Glutschwert“, Namensschilder über den Köpfen
+- Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge
+
 ## 1.5.0 (2026-12-18)
 
 - Freunde haben Wünsche: ab 3 und 6 Herzen bittet jede Person um etwas (18 Wünsche), mit Geld, Dingen oder Kochrezepten als Lohn

@@ -2,6 +2,77 @@
 
 Jede Stufe wird von fünf synthetischen Testern geprüft (Game Tester, Game Dev, Publisher, Quest Dev, Pro Gamer), jeweils mit den Bot-Screenshots, dem Bot-Protokoll, dem Spielstand und dem Code. Ihre Befunde und was daraus wurde.
 
+## v2.0 – Runde auf dem Papier (2026-12-18)
+
+Grundlage: der 2.0-Arbeitsstand im Code und die Bot-Bilder `fest` (g01–g08). Den Fehler mit dem Glutwächter hat erst diese Runde gefunden: Die Spiel-Tests waren grün, aber das echte Spiel zeigte ihn nicht.
+
+### Spieletester
+- **Auf Ebene 50 fehlt der Glutwächter.** Die Meldung erscheint, aber die Ebene ist leer. Die Kiste lässt sich nie öffnen.
+- Eine Kiste der Bergleute ist in der Mine nirgends zu sehen.
+- In der Werkzeugleiste steht „Schwert (Glut-)“ statt „Glutschwert“.
+- Wer in einer Herzensszene B drückt, bricht sie ab. Der Rest der Szene ist dann für immer weg.
+- Am Sommerfest stehen „In den Topf geben“ und „Schenken: Melone“ nebeneinander. Man kann sich leicht vertun.
+- Die Namen sitzen jetzt richtig über den Köpfen.
+
+### Spieleentwickler
+- Spiel und Darstellung bauen die Ebene getrennt. Die Darstellung kennt den Wächter deshalb nicht. Ein Test, der beide Seiten vergleicht, fehlt.
+- Der Wächter kann auf einem Stein stehen.
+- Der Kampf rechnet richtig: Energie, müde Schläge und Bisse. Alte Spielstände laden ohne Fehler.
+- Die Schreinerei prüft im Spielmodul das Fest nicht.
+- Wer einen Spielstand vom Festmorgen lädt, sieht kein Fest-Banner.
+- Bei alten Spielständen mit vielen Herzen kommen drei Szenen direkt nacheinander.
+
+### Publisher
+- Die Feste sind der stärkste Teil von 2.0. Der geschmückte Platz sieht morgens und abends gut aus.
+- Der Glutwächter ist das Aushängeschild von 2.0, und er fehlt. So kann 2.0 nicht raus.
+- Den Rabatt von 10 % sieht man nirgends.
+
+### Quest-Designer
+- Mehrere Szenen versprechen etwas, das es nicht gibt: geräucherte Forellen, Kunos Glücksfisch an der Wand, Oles Keller, Linas Stein „vom Strand“, Martas Satz über „deine Tiere“ ohne Tiere, Selmas geheime Stelle. Dazu kommen die „Bäche“ beim Lachs.
+- Bei Albrecht entscheidet das Spiel für den Spieler, ob man sich duzt.
+- An Festtagen sagen die Leute ihre normalen Sätze.
+- Das Banner des Lichterfests nennt den Wichtel nicht.
+- Nach 22 Uhr steht im Tagebuch weiter „heute“.
+
+### Profi-Spieler
+- Der Wächter beißt erst aus 1,3 m, der Spieler trifft aus 3 m. Wer zurückweicht und zuschlägt, wird nie gebissen. Er beißt außerdem schwächer als ein Skelett auf Ebene 49.
+- Beim Erntefest gewinnt jeder Kürbis den ersten Platz, ein Diamant aber auch. Wer einen Stein zeigt, bekommt trotzdem 150 Taler.
+- Eine falsche Zutat im Topf kostet alle Freundschaftspunkte, ohne Rückfrage.
+
+### Was daraus wurde (v2.0)
+
+- **Glutwächter:**
+  - Er erscheint im echten Spiel. Die Mine nimmt ihre Ebene jetzt aus dem Spielmodul, und ein Test sichert das ab.
+  - Er steht auf freiem Boden. Hinter ihm steht sichtbar die goldene Kiste der Bergleute, die nach dem Sieg verschwindet.
+  - Er beißt aus 2,2 m und mit 30 Schaden. Zurückweichen hilft nicht mehr.
+- **Szenen:**
+  - B blättert in einer Szene weiter, nichts geht verloren.
+  - Pro Person gibt es höchstens eine Szene am Tag.
+  - Die Texte von Kuno, Ole, Lina, Marta, Selma und Albrecht passen jetzt zum Spiel. Ole schenkt einen Kerzenständer statt eines zweiten Fasses.
+  - Der Lachs zieht „aus dem Meer in den See“.
+- **Feste:**
+  - Jede Person hat eigene Sätze für Festtage.
+  - Wer einen Laden hat, sagt: „Heute bleibt der Laden zu – heute wird gefeiert!“ Die Schreinerei hat im Spielmodul ebenfalls zu.
+  - Über der zuständigen Person steht „(Fest)“.
+  - Das Banner des Lichterfests nennt den Wichtel.
+  - Das Fest-Banner kommt auch beim Laden eines Spielstands am Festtag.
+  - Neben „In den Topf“ und „Wichtelgeschenk“ gibt es kein „Schenken“ mehr.
+  - In den Topf kommt nur Essbares. Anderes lehnt Ole ab, und niemand verliert Punkte.
+  - Beim Erntefest zählt nur Ernte: Feldfrüchte, Gesammeltes, Fisch, Tierisches und Eingemachtes. Für einen Platz unter den ersten drei gibt es Geld.
+  - Am Marktstand kosten die Samen der laufenden Jahreszeit den normalen Preis.
+  - Das Tagebuch springt nach 22 Uhr oder nach dem Mitmachen zum nächsten Fest.
+- **Rabatt:** Der Laden zeigt „Freundschaftsrabatt: −10 %“. Er gilt für Waren, nicht für Tiere, Ställe, Hausausbau oder Upgrades.
+- **Werkzeugnamen:** Es heißt jetzt „Glutschwert“ und nicht mehr „Schwert (Glut-)“.
+- **Verschoben auf v3:**
+  - Tierkauf und Stallbau im Spielmodul an die Öffnungszeiten binden.
+  - Ein echter Suppentopf statt des Fasses.
+  - Die Kamera in Gesprächen nicht hinter Dächern.
+  - Bäume, die die Figur verdecken.
+  - Ein Jahres-Test mit Speichern und Laden an jedem Tag.
+  - Bots, die ihre Prüfungen selbst ins Protokoll schreiben.
+- **Textprüfung (neu):** Ein Test liest alle Sätze und prüft, dass Anführungszeichen auf- und zugehen, dass Albrecht niemanden duzt und dass jede Zeile ins Gesprächsfenster passt. Er fand einen Festsatz, in dem Albrecht duzte. Albrecht hat jetzt eigene Festsätze.
+- **Glutwächter wartet:** Er bleibt bei seiner Kiste und kommt erst, wenn man näher als 7 m herangeht.
+
 ## v1.5 – Runde auf dem Papier (2026-12-18)
 
 Grundlage: Code von 1.0 und der 1.5-Arbeitsstand, Bot-Bilder `home`, `work`, `mine`, `village`. Das Sammelbuch und das Tagebuch mit Wünschen wurden nur im Code geprüft, im Bot erst nach den Fixes (Lauf `friends`).

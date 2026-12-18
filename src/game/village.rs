@@ -402,6 +402,11 @@ impl Game {
             self.give(super::items::Stack::new(Item::FishingRod, 1), ev);
             ev.push(super::Ev::Note("Kuno schenkt dir seine alte Angel. „Am Wasser X drücken. Wenn's zieht: A!“".into()));
         }
+        // (at four, eight and ten hearts they have something to tell: at the first talk of a day, one at a time)
+        if !talked_today && let Some(i) = self.scene_due(n) {
+            self.play_scene(i, ev);
+            return;
+        }
         ev.push(super::Ev::Said(n, line));
     }
 
@@ -439,6 +444,9 @@ impl Game {
         let b = self.bond(n);
         if !b.met {
             return d.hello.to_string();
+        }
+        if let Some(f) = self.festival_now() {
+            return self.festival_line(n, f);
         }
         let mut r = crate::util::Rng::new(self.seed ^ (self.day as u64 * 7919) ^ (n as u64 * 104_729));
         let mut pool: Vec<&str> = d.lines.to_vec();

@@ -208,6 +208,33 @@ fn select_rod(g: &mut Game) {
     }
 }
 
+/// The summer festival day: everyone met, Hanne at four hearts, a melon in hand, the mine open to the bottom.
+fn summer_fest(g: &mut Game) {
+    use crate::game::festival::Festival;
+    use crate::game::items::{Item, Stack};
+    use crate::game::village::Npc;
+    g.day = Festival::Summer.season() as u32 * crate::game::DAYS_PER_SEASON + Festival::Summer.day() - 1;
+    g.weather = crate::game::Weather::Sun;
+    for n in Npc::ALL {
+        g.bonds.entry(n).or_default().met = true;
+    }
+    g.bonds.entry(Npc::Hanne).or_default().points = 4 * crate::game::village::HEART;
+    g.inv.slots[8] = Some(Stack::new(Item::Melon, 1));
+    g.inv.slots[9] = Some(Stack::new(Item::Sword, 1));
+    g.selected = 8;
+    g.tools.sword = 4;
+    g.mine.deepest = 50;
+    g.energy = g.max_energy;
+}
+
+fn hold_sword(g: &mut Game) {
+    g.selected = 9;
+}
+
+fn weaken_guardian(g: &mut Game) {
+    g.mine.foe_dmg.insert(0, 699.0);
+}
+
 fn deep(g: &mut Game) {
     g.mine.deepest = 12;
 }
@@ -362,6 +389,66 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.4, Press(Btn::LB)),
                 (0.4, Press(Btn::LB)),
                 (1.5, Shot("f07_journal")),
+                (0.5, Log),
+                (0.5, Quit),
+            ]
+        }
+        "fest" => {
+            use crate::game::village::Npc;
+            use crate::game::Cmd as C;
+            use crate::world::layout::SQUARE;
+            vec![
+                (2.0, Clock(10 * 60)),
+                (0.3, Edit(summer_fest)),
+                (0.5, Teleport(SQUARE + Vec2::new(0.0, 19.0), 0.0)),
+                (4.0, Shot("g01_square")),
+                (0.3, Meet(Npc::Ole)),
+                (0.5, Press(Btn::A)),
+                (1.5, Shot("g02_talk")),
+                (0.3, Press(Btn::A)),
+                (1.5, Shot("g03_pot")),
+                (0.3, Press(Btn::B)),
+                (0.5, Meet(Npc::Hanne)),
+                (0.5, Press(Btn::A)),
+                (1.5, Shot("g04_scene")),
+                // (B goes on with a scene: it is never lost)
+                (0.3, Press(Btn::B)),
+                (1.0, Shot("g05_scene2")),
+                (0.3, Press(Btn::B)),
+                (0.3, Press(Btn::B)),
+                (0.5, Shot("g05b_scene_end")),
+                (0.3, Press(Btn::B)),
+                (0.3, Log),
+                (0.5, Clock(20 * 60 + 30)),
+                (0.5, Teleport(SQUARE + Vec2::new(0.0, 19.0), 0.0)),
+                (4.0, Shot("g06_evening")),
+                (0.3, Clock(11 * 60)),
+                (0.3, Cmd(C::EnterMine(50))),
+                (4.0, Edit(hold_sword)),
+                (0.5, Shot("g07_arrival")),
+                (0.3, Log),
+                (0.3, Edit(weaken_guardian)),
+                (0.3, Cave(true)),
+                (1.0, Shot("g08_guardian")),
+                (0.3, Press(Btn::X)),
+                (1.5, Shot("g09_cache")),
+                (0.5, Log),
+                (0.5, Quit),
+            ]
+        }
+        "guard" => {
+            use crate::game::Cmd as C;
+            vec![
+                (2.0, Clock(11 * 60)),
+                (0.3, Edit(summer_fest)),
+                (0.3, Cmd(C::EnterMine(50))),
+                (4.0, Edit(hold_sword)),
+                (0.3, Edit(weaken_guardian)),
+                (0.3, Cave(true)),
+                (1.0, Shot("k01_guardian_and_chest")),
+                (0.3, Log),
+                (0.3, Press(Btn::X)),
+                (1.5, Shot("k02_won")),
                 (0.5, Log),
                 (0.5, Quit),
             ]
@@ -624,7 +711,7 @@ fn drive(
                 Do::Cave(foe) => {
                     let pp = player.single().map(|(t, _)| crate::util::flat(t.translation)).unwrap_or_default();
                     let target = if *foe {
-                        foes.iter().filter(|(_, f)| f.hp > 0.0).map(|(t, _)| crate::util::flat(t.translation)).min_by(|a, b| a.distance(pp).total_cmp(&b.distance(pp)))
+                        foes.iter().filter(|(_, f)| !f.down).map(|(t, _)| crate::util::flat(t.translation)).min_by(|a, b| a.distance(pp).total_cmp(&b.distance(pp)))
                     } else {
                         let broken = game.as_ref().map(|g| g.mine.broken.clone()).unwrap_or_default();
                         cave.floor.as_ref().and_then(|f| {
@@ -665,7 +752,7 @@ fn drive(
                         let crops: Vec<String> = g.farm.soil.iter().filter_map(|(t, s)| s.crop.map(|c| format!("{t:?}:{:?} age {} watered {}", c.id, c.age, s.watered))).collect();
                         let inv: Vec<String> = g.inv.slots.iter().flatten().map(|s| format!("{}x{:?}", s.count, s.item)).collect();
                         let line = format!(
-                            "day {} clock {} money {} energy {:.0} hand {:?} crops {:?} bin {:?} inv {:?} story {} ready {} board {:?} bonds {:?} stats {:?}",
+                            "day {} clock {} money {} energy {:.0} hand {:?} crops {:?} bin {:?} inv {:?} story {} ready {} board {:?} bonds {:?} stats {:?} scenes {:?} festival {:?} mine floor {} treasure {} slain {:?} foes {:?}",
                             g.day,
                             g.clock_text(),
                             g.money,
@@ -678,7 +765,13 @@ fn drive(
                             g.quests.story_ready,
                             g.quests.board,
                             g.bonds,
-                            g.stats
+                            g.stats,
+                            g.scenes_seen,
+                            g.festival_joined,
+                            g.mine.floor,
+                            g.mine.treasure,
+                            g.mine.slain,
+                            g.floor().map(|f| (f.foes, f.cache))
                         );
                         info!("AUTOTEST {line}");
                         at.log.push(line);

@@ -2,6 +2,17 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v2.0 – Feste, Herzensszenen, Glutwächter
+
+1. Im Menü unter „Aufgaben“ steht das nächste Fest. Am Festtag kommt morgens ein Banner, und alle sind von 9 bis 22 Uhr auf dem geschmückten Dorfplatz.
+2. Frühlingsmarkt (13. Frühling): Mit Hanne sprechen und „Marktstand ansehen“ wählen. Dort gibt es Samen aller Jahreszeiten, gut fürs Gewächshaus. Frühlingssamen kosten dort den normalen Preis. Über der zuständigen Person steht an jedem Fest „(Fest)“.
+3. Sommerfest (20. Sommer): Etwas in die Hand nehmen, mit Ole sprechen und „Etwas in den Topf geben“ wählen. Je wertvoller die Zutat, desto mehr Herzen gibt es bei allen. Nicht Essbares lehnt Ole ab.
+4. Erntefest (22. Herbst): Deine schönste Ernte in die Hand nehmen, dann zu Albrecht und „Etwas zeigen“ wählen. Es zählt nur Ernte (auch Fisch, Tierisches, Eingemachtes). Ab 300 T Wert gibt es den ersten Platz.
+5. Lichterfest (25. Winter): Im Tagebuch und im Banner am Festtag steht, wen du beschenkst. Diese Person schenkt dir auch etwas.
+6. Bei 4, 8 und 10 Herzen erzählt dir eine Person beim Reden etwas Persönliches. Mit A oder B geht es weiter. Pro Person kommt höchstens eine Szene am Tag.
+7. Ab 7 Herzen geben Hanne, Bruno, Greta, Ole und Marta dir 10 % Rabatt auf ihre Waren (nicht auf Tiere, Ställe, Ausbau und Upgrades). Im Laden steht dann „Freundschaftsrabatt“.
+8. Mine, Ebene 50: Ein großer, glühender Glutwächter steht vor der goldenen Kiste der alten Bergleute. Er beißt weit und kräftig, nimm gutes Essen mit. Mit dem Schwert in der Hand X drücken.
+
 ## v1.5 – Freunde und Sammelbuch
 
 1. Mit Bewohnern reden und ihnen schenken, was sie mögen. Ab 3 Herzen kommt ein Banner „… hat eine Bitte an dich“, und über dem Kopf steht rosa „(Bitte)“.

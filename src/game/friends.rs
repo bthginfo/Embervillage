@@ -49,7 +49,8 @@ impl Game {
         let mut r = self.rng(0xF41E ^ self.day as u64);
         let friends: Vec<Npc> = self.bonds.iter().filter(|(_, b)| b.hearts() >= 5).map(|(n, _)| *n).collect();
         for n in friends {
-            if !r.chance(0.08) {
+            // (closer friends think of you more often)
+            if !r.chance(if self.bond(n).hearts() >= 7 { 0.15 } else { 0.08 }) {
                 continue;
             }
             let likes: Vec<Item> = n.def().likes.iter().copied().filter(|i| i.sellable() && !i.is_tool()).collect();

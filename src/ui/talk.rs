@@ -23,6 +23,10 @@ enum Opt {
     Shop(ShopId),
     Story,
     Favor(usize),
+    /// take part in today's festival
+    Festival,
+    /// the next line of a heart scene
+    Next,
     Bye,
 }
 
@@ -40,6 +44,8 @@ struct TalkState {
     board: usize,
     /// an accepted request the player wants to give back: one more press does it
     give_up: Option<u32>,
+    /// the rest of a heart scene, line by line
+    scene: std::collections::VecDeque<String>,
     service: usize,
     lift: usize,
     dirty: bool,
@@ -198,22 +204,37 @@ fn tab_names(shop: ShopId) -> &'static [&'static str] {
         ShopId::Smithy => &["Kaufen", "Verkaufen", "Schmiede"],
         ShopId::Ranch => &["Kaufen", "Verkaufen", "Tiere & Ställe"],
         ShopId::Carpenter => &["Kaufen", "Verkaufen", "Haus & Hof"],
+        ShopId::Market => &["Kaufen"],
         _ => &["Kaufen", "Verkaufen"],
     }
 }
 
-fn options(game: &Game, n: Npc) -> Vec<(Opt, String)> {
+fn options(game: &Game, n: Npc, scene: bool) -> Vec<(Opt, String)> {
+    if scene {
+        return vec![(Opt::Next, "Weiter".to_string())];
+    }
     let mut v = Vec::new();
+    // (a festival: the market stand, or taking part)
+    if let Some(f) = game.festival_now() {
+        use crate::game::festival::Festival;
+        if f == Festival::Market && n == f.host() {
+            v.push((Opt::Shop(ShopId::Market), f.action().to_string()));
+        } else if f != Festival::Market && !game.joined_festival() && n == (if f == Festival::Lights { game.wichtel() } else { f.host() }) {
+            v.push((Opt::Festival, f.action().to_string()));
+        }
+    }
     if game.can_hand_in(n) {
         v.push((Opt::HandIn, "Abgeben".to_string()));
     }
-    if let Some(st) = game.in_hand() {
+    // (next to taking part in a festival, no gift: the thing in the hand is meant for the festival)
+    let festival = !v.is_empty();
+    if let Some(st) = game.in_hand().filter(|_| !festival) {
         if !st.item.is_tool() && (st.item.sellable() || st.item == crate::game::items::Item::Hay) {
             v.push((Opt::Gift, format!("Schenken: {}", st.item.name())));
         }
     }
     if let Some(s) = ShopId::of(n) {
-        if s.open(game.hour(), game.weekday_n()) {
+        if game.shop_open(s) {
             v.push((Opt::Shop(s), format!("{} ansehen", s.name())));
         }
     }
@@ -231,6 +252,7 @@ fn options(game: &Game, n: Npc) -> Vec<(Opt, String)> {
 fn enter(mut ts: ResMut<TalkState>, open: Res<OpenPanel>, game: Res<Game>, mut cmds: MessageWriter<PlayerCommand>) {
     ts.dirty = true;
     ts.choice = 0;
+    ts.scene.clear();
     match *open {
         OpenPanel::Talk(n) => {
             ts.line = game.line(n);
@@ -270,14 +292,29 @@ fn talk_input(
     game: Res<Game>,
 ) {
     for GameEvent(e) in events.read() {
-        if let Ev::Said(_, l) = e {
-            ts.line = l.clone();
-            ts.dirty = true;
+        match e {
+            Ev::Said(_, l) => {
+                ts.line = l.clone();
+                ts.dirty = true;
+            }
+            // (a heart scene: its lines one after the other)
+            Ev::Scene(i) => {
+                let sc = &crate::game::scenes::SCENES[*i];
+                let mut lines: std::collections::VecDeque<String> = sc.lines.iter().map(|l| l.to_string()).collect();
+                if let Some((it, c)) = sc.gift {
+                    lines.push_back(format!("({} schenkt dir {c}× {}.)", sc.npc.name(), it.name()));
+                }
+                ts.line = lines.pop_front().unwrap_or_default();
+                ts.scene = lines;
+                ts.choice = 0;
+                ts.dirty = true;
+            }
+            _ => {}
         }
     }
     match *open {
         OpenPanel::Talk(n) => {
-            let opts = options(&game, n);
+            let opts = options(&game, n, !ts.scene.is_empty());
             ts.choice = ts.choice.min(opts.len() - 1);
             for t in taps.read() {
                 if t.scope == TapScope::Dialogue {
@@ -286,6 +323,13 @@ fn talk_input(
                 }
             }
             if controls.back() {
+                // (in a heart scene, back goes on with the scene: it is never lost)
+                if let Some(l) = ts.scene.pop_front() {
+                    ts.line = l;
+                    ts.choice = 0;
+                    ts.dirty = true;
+                    return;
+                }
                 close(&mut open, &mut next);
                 return;
             }
@@ -322,6 +366,14 @@ fn talk_input(
                         let needs: Vec<String> = f.needs.iter().map(|(it, c)| format!("{c}× {}", it.name())).collect();
                         ts.line = format!("{}: „{}“ (Bring: {} · Lohn: {})", f.title, f.text, needs.join(", "), game.favor_reward_text(i));
                         ts.dirty = true;
+                    }
+                    Opt::Festival => {
+                        cmds.write(PlayerCommand(Cmd::JoinFestival(n)));
+                    }
+                    Opt::Next => {
+                        if let Some(l) = ts.scene.pop_front() {
+                            ts.line = l;
+                        }
                     }
                     Opt::Bye => {
                         close(&mut open, &mut next);
@@ -379,7 +431,7 @@ fn talk_input(
             }
         }
         OpenPanel::Shop(shop) => {
-            let stock = shop.stock(game.season());
+            let stock = game.shop_stock(shop);
             let tabs = tab_names(shop).len();
             for t in taps.read() {
                 match t.scope {
@@ -628,7 +680,7 @@ fn draw_talk(
         .id();
     match *open {
         OpenPanel::Talk(n) => {
-            let opts = options(&game, n);
+            let opts = options(&game, n, !ts.scene.is_empty());
             commands.entity(root).with_children(|bg| {
                 bg.spawn(panel(px(780), Val::Auto)).with_children(|p| {
                     p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(14), align_items: AlignItems::Center, ..default() }).with_children(|r| {
@@ -654,7 +706,7 @@ fn draw_talk(
                             });
                         }
                     });
-                    p.spawn(Node { margin: UiRect::top(px(8)), ..default() }).with_children(|h| hint_row(h, &ga, device, &[(Btn::A, "Wählen"), (Btn::B, "Tschüss")]));
+                    p.spawn(Node { margin: UiRect::top(px(8)), ..default() }).with_children(|h| hint_row(h, &ga, device, &[(Btn::A, "Wählen"), (Btn::B, if ts.scene.is_empty() { "Tschüss" } else { "Weiter" })]));
                 });
             });
         }
@@ -706,7 +758,7 @@ fn draw_talk(
             });
         }
         OpenPanel::Shop(shop) => {
-            let stock = shop.stock(game.season());
+            let stock = game.shop_stock(shop);
             commands.entity(root).with_children(|bg| {
                 bg.spawn((panel(Val::Auto, Val::Auto), GrowPanel)).with_children(|p| {
                     p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(10), align_items: AlignItems::Center, ..default() }).with_children(|r| {
@@ -750,7 +802,8 @@ fn draw_talk(
                             let st = stock.get(ts.buy).map(|(i, _)| crate::game::items::Stack::new(*i, 1));
                             item_info(r, &ga, &game, st);
                         });
-                        p.spawn(text(&ga, format!("Geöffnet: {}", shop.hours()), FontKind::Ui, 14.0, CREAM_DIM));
+                        let friend = if game.friend_discount(shop) { format!("   ·   Freundschaftsrabatt bei {}: −10 %", shop.keeper().name()) } else { String::new() };
+                        p.spawn(text(&ga, format!("Geöffnet: {}{friend}", shop.hours()), FontKind::Ui, 14.0, CREAM_DIM));
                         hint_row(p, &ga, device, &[(Btn::A, "1 kaufen"), (Btn::X, "5 kaufen"), (Btn::RB, "Verkaufen"), (Btn::B, "Zurück")]);
                     } else if ts.tab == 2 {
                         let list = services(&game, shop);

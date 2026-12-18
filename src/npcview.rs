@@ -140,7 +140,7 @@ pub fn spot_pos(n: Npc, s: Spot, out: &Outskirts) -> Vec2 {
 fn spawn_villagers(mut commands: Commands, server: Res<AssetServer>, fa: Res<FigureAssets>, terrain: Res<Terrain>, game: Res<Game>, mut meshes: ResMut<Assets<Mesh>>, mut mats: ResMut<Assets<StandardMaterial>>) {
     let out = find_outskirts(&terrain);
     for n in Npc::ALL {
-        let s = n.spot(game.hour(), game.weekday_n(), game.weather.wets());
+        let s = game.npc_spot(n);
         let p = spot_pos(n, s, &out);
         let (model, parts, tint, scale) = look_of(n);
         let root = commands
@@ -183,7 +183,7 @@ fn walk_villagers(time: Res<Time>, game: Res<Game>, terrain: Res<Terrain>, out: 
     let dt = time.delta_secs().min(0.05);
     let pp = player.single().map(|t| flat(t.translation)).unwrap_or(Vec2::ZERO);
     for (mut tf, mut v, mut anim, mut vis) in &mut q {
-        let s = v.npc.spot(game.hour(), game.weekday_n(), game.weather.wets());
+        let s = game.npc_spot(v.npc);
         v.goal = spot_pos(v.npc, s, &out);
         let want_out = s.outside() && s != Spot::Home;
         let p = flat(tf.translation);
@@ -255,17 +255,29 @@ fn name_tags(
     q: Query<(&Transform, &Villager)>,
     mut tags: Query<(Entity, &NameTag, &mut Node, &mut Text, &mut TextColor)>,
     play: Option<Res<State<crate::states::PlayState>>>,
+    (ui_scale, window): (Res<UiScale>, Query<&Window, With<bevy::window::PrimaryWindow>>),
 ) {
     let Ok((camera, ctf)) = cam.single() else { return };
+    // (from the camera's picture to UI units: the picture may be drawn smaller, and the UI is scaled)
+    let Ok(win) = window.single() else { return };
+    let view = camera.logical_viewport_size().unwrap_or(win.size()).max(Vec2::ONE);
+    let to_ui = win.size() / view / ui_scale.0.max(0.01);
     let Ok(ptf) = player.single() else { return };
     let in_world = play.is_some_and(|s| *s.get() == crate::states::PlayState::World);
     let p = flat(ptf.translation);
     for (tf, v) in &q {
         let near = in_world && v.out && flat(tf.translation).distance(p) < 16.0;
-        let pos = near.then(|| camera.world_to_viewport(ctf, tf.translation + Vec3::Y * 2.3).ok()).flatten();
+        let pos = near.then(|| camera.world_to_viewport(ctf, tf.translation + Vec3::Y * 2.3).ok()).flatten().map(|sp| sp * to_ui);
         let existing = tags.iter_mut().find(|t| t.1 .0 == v.npc);
         let b = game.bond(v.npc);
-        let mark = if game.can_hand_in(v.npc) {
+        let fest = game.festival_now().filter(|f| {
+            use crate::game::festival::Festival;
+            *f == Festival::Market || !game.joined_festival()
+        });
+        let fest_host = fest.is_some_and(|f| v.npc == if f == crate::game::festival::Festival::Lights { game.wichtel() } else { f.host() });
+        let mark = if fest_host {
+            " (Fest)"
+        } else if game.can_hand_in(v.npc) {
             " !"
         } else if !b.met {
             " ?"
@@ -287,6 +299,8 @@ fn name_tags(
                     CREAM
                 } else if mark == " (Bitte)" {
                     Color::srgb(1.0, 0.68, 0.75)
+                } else if mark == " (Fest)" {
+                    Color::srgb(1.0, 0.82, 0.45)
                 } else {
                     HONEY_HI
                 };

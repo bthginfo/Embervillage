@@ -10,6 +10,7 @@ pub mod farmview;
 pub mod game;
 pub mod input;
 pub mod models;
+pub mod festview;
 pub mod npcview;
 pub mod pacing;
 pub mod paint;
@@ -121,7 +122,7 @@ pub fn main() {
             render_scale::RenderScalePlugin,
             models::ModelsPlugin,
         ))
-        .add_plugins((session::SessionPlugin, player::PlayerPlugin, farmview::FarmViewPlugin, npcview::NpcViewPlugin, wildview::WildViewPlugin, below::BelowPlugin, ranchview::RanchViewPlugin, houseview::HouseViewPlugin, fishing::FishingPlugin, audio::AudioPlugin, ui::UiPlugin, devtools::DevPlugin))
+        .add_plugins((session::SessionPlugin, player::PlayerPlugin, farmview::FarmViewPlugin, npcview::NpcViewPlugin, festview::FestViewPlugin, wildview::WildViewPlugin, below::BelowPlugin, ranchview::RanchViewPlugin, houseview::HouseViewPlugin, fishing::FishingPlugin, audio::AudioPlugin, ui::UiPlugin, devtools::DevPlugin))
         .add_systems(Update, (apply_camera_quality, crashlog::notice_toast.run_if(in_state(states::AppState::Playing))));
     app.add_systems(Last, crashlog::track_run);
     app.add_systems(Update, (crashlog::show_live, crashlog::path_fallback));

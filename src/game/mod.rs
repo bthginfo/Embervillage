@@ -8,11 +8,15 @@ pub mod cave;
 pub mod craft;
 pub mod crops;
 pub mod farm;
+pub mod festival;
 pub mod friends;
 pub mod home;
 pub mod items;
 pub mod machines;
 pub mod quests;
+pub mod scenes;
+#[cfg(test)]
+mod texts;
 pub mod shop;
 pub mod skills;
 pub mod talents;
@@ -241,6 +245,8 @@ pub struct Stats {
     /// fish landed (not the ones that got away)
     #[serde(default)]
     pub caught: u32,
+    #[serde(default)]
+    pub festivals: u32,
 }
 
 /// The whole game, as it is saved.
@@ -305,6 +311,12 @@ pub struct Game {
     /// collection book milestones paid
     #[serde(default)]
     pub book_paid: u8,
+    /// the day the player last took part in a festival
+    #[serde(default)]
+    pub festival_joined: Option<u32>,
+    /// the heart scenes seen (by id)
+    #[serde(default)]
+    pub scenes_seen: Vec<String>,
 }
 
 /// Something the player wants to do.
@@ -367,6 +379,12 @@ pub enum Cmd {
     /// a creature was beaten / bit the player
     Slay(cave::Foe),
     Hurt(f32),
+    /// take part in today's festival with what is in the hand (at its host, or the one drawn for a winter gift)
+    JoinFestival(village::Npc),
+    /// a swing of the sword; the creatures of this floor in reach (bit `i` for creature `i`)
+    Swing(u64),
+    /// creature number … bites
+    Bite(u32),
     ChooseTalent(talents::Talent),
     Build(animals::House),
     BuyAnimal(animals::Kind),
@@ -467,6 +485,15 @@ pub enum Ev {
     Discovered(Item),
     /// several new pages at once
     DiscoveredMany(u32),
+    /// creature number … took a blow, or is down
+    FoeHit(u32),
+    FoeDown(u32),
+    /// the old miners' cache at the bottom is open
+    CacheOpened,
+    /// a festival today
+    FestivalDay(festival::Festival),
+    /// heart scene number … (in [`scenes::SCENES`]) plays
+    Scene(usize),
     /// a friend has a wish
     FavorOffered(Npc),
     Decorated,
@@ -523,6 +550,8 @@ impl Game {
             learned: Vec::new(),
             seen: Default::default(),
             book_paid: 0,
+            festival_joined: None,
+            scenes_seen: Vec::new(),
         };
         g.water = g.can_capacity();
         g.quests.morning(0, Season::Spring, seed);
@@ -777,6 +806,9 @@ impl Game {
             Cmd::MineRock(i) => self.mine_rock(i, &mut ev)?,
             Cmd::Slay(f) => self.slay(f, &mut ev),
             Cmd::Hurt(d) => self.hurt(d, &mut ev),
+            Cmd::JoinFestival(n) => self.join_festival(n, &mut ev)?,
+            Cmd::Swing(hit) => self.swing(hit, &mut ev)?,
+            Cmd::Bite(i) => self.bitten(i, &mut ev),
             Cmd::ChooseTalent(t) => self.choose_talent(t, &mut ev)?,
             Cmd::Build(h) => self.build_house(h, &mut ev)?,
             Cmd::BuyAnimal(k) => self.buy_animal(k, &mut ev)?,
@@ -1169,6 +1201,7 @@ impl Game {
         self.mine.floor = 0;
         self.animals_night(ev);
         self.friends_morning(ev);
+        self.festival_morning(ev);
     }
 }
 

@@ -376,7 +376,7 @@ fn update_hud(
     for mut t in &mut texts.p5() {
         let s = game.in_hand().map(|s| {
             let lvl = game.tools.of(s.item);
-            if s.item.is_tool() && lvl > 0 { format!("{} ({})", s.item.name(), crate::game::tool_level_name(lvl)) } else { s.item.name().to_string() }
+            if s.item.is_tool() && lvl > 0 { crate::game::tool_full_name(s.item, lvl) } else { s.item.name().to_string() }
         });
         set(&mut t, s.unwrap_or_default());
     }
@@ -496,8 +496,8 @@ fn hud_visibility(play: Res<State<PlayState>>, mut q: Query<&mut Visibility, (Wi
 }
 
 /// The name of a new place shows for a while when the player walks into it.
-fn zone_name(time: Res<Time<Real>>, zone: Res<CurrentZone>, mut q: Query<(&mut Text, &mut TextColor, &mut ZoneLabel)>) {
-    let Ok((mut t, mut c, mut z)) = q.single_mut() else { return };
+fn zone_name(time: Res<Time<Real>>, zone: Res<CurrentZone>, mut q: Query<(&mut Text, &mut TextColor, &mut ZoneLabel, &mut TextShadow)>) {
+    let Ok((mut t, mut c, mut z, mut sh)) = q.single_mut() else { return };
     if zone.is_changed() {
         let name = zone.0.name();
         if t.0 != name {
@@ -508,6 +508,8 @@ fn zone_name(time: Res<Time<Real>>, zone: Res<CurrentZone>, mut q: Query<(&mut T
     z.t += time.delta_secs();
     let a = if z.t < 3.0 { 1.0 } else { (1.0 - (z.t - 3.0) / 1.2).max(0.0) };
     c.0 = CREAM.with_alpha(a);
+    // (the shadow fades with it: else a dark ghost of the name stays behind)
+    sh.color = Color::srgba(0.0, 0.0, 0.0, 0.95 * a);
 }
 
 pub struct HudPlugin;

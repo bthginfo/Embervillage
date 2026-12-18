@@ -894,11 +894,12 @@ pub fn palette(zone: ZoneId) -> Palette {
             cloudiness: 0.9,
         },
         ZoneId::Under => Palette {
-            sun: l3(0x8a78b0, 0.3),
-            sky: l3(0x7a70b0, 0.5),
-            haze: l3(0x120e1c, 1.0),
-            haze_sun: l3(0x120e1c, 1.0),
-            density: 0.03,
+            // (dim, but bright enough to see the rocks and the creatures)
+            sun: l3(0x9a88c0, 0.7),
+            sky: l3(0x8a80c0, 1.0),
+            haze: l3(0x1c1628, 1.0),
+            haze_sun: l3(0x1c1628, 1.0),
+            density: 0.022,
             zenith: l3(0x05040a, 1.0),
             horizon: l3(0x0a0812, 1.0),
             cloud: l3(0x0a0812, 1.0),

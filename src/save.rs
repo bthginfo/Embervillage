@@ -44,6 +44,8 @@ fn migrate(mut g: Game) -> Game {
     g.mine.floor = 0;
     g.mine.broken.clear();
     g.mine.hits.clear();
+    g.mine.foe_dmg.clear();
+    g.mine.slain.clear();
     g.fill_book_from_old_save();
     g
 }
