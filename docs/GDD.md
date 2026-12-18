@@ -36,7 +36,8 @@ Nebenkreise: Sammeln (Beeren, Pilze, Muscheln), Holz und Stein (Bäume, Felsen),
 | Tiere: Stall, Füttern, Produkte, Nachwuchs | v0.3 |
 | Haus betreten und einrichten, Möbel kaufen und bauen | v1.0 |
 | Hof-Ausbau (Scheune, Stall, Gewächshaus, Haus größer) | v1.0 |
-| Angeln | v1.5 |
+| Angeln, Truhen, Geräte (Einmachglas, Käsepresse, Webstuhl, Mühle, Ofen, Bienen), Karte | v1.0 |
+| Quest-Ketten der Bewohner, mehr Mine (Tiefe, Endgegner), Sammelbuch | v1.5 |
 | Feste, Geschenke, Herzensereignisse | v2 |
 
 ## Steuerung

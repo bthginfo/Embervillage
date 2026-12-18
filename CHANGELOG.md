@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0 (2026-12-18)
+
+- Haus betreten und einrichten: Möbel aufstellen, drehen, aufheben
+- Bett zum Schlafen
+- Haus bei Greta in zwei Stufen ausbauen (mit Küche), Tapeten und Böden
+- Kochen in der Küche (11 Gerichte)
+- Gewächshaus: alles wächst das ganze Jahr
+- Ställe vergrößern
+- Möbel bei Greta zu kaufen, wechseln mit der Jahreszeit
+- Truhen, Einmachglas, Käsepresse, Webstuhl, Mühle, Schmelzofen und Bienenhaus arbeiten
+- Angeln an Teich, See und Meer (Angel von Kuno)
+- Karte (M) mit Orten und Leuten
+- aktuelles Ziel oben rechts
+- Geschichte mit 5 neuen Schritten
+- Fundkiste an der Haustür
+- bessere Hacke und Gießkanne arbeiten eine ganze Reihe
+- verwelkte Pflanzen lassen sich wegräumen
+- Speichern in der Mine führt nicht mehr zum Feststecken
+- Angeln und Einmachglas ausgewogen, Gerichte lohnen sich
+- Texte neutral zur Spielfigur
+
 ## 0.3.0 (2026-12-18)
 
 - Die Mine: jede Ebene wird neu erzeugt, mit Erz, Edelsteinen, Gegnern und Förderkorb alle fünf Ebenen

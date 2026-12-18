@@ -24,6 +24,8 @@ pub const RECIPES: &[Recipe] = &[
     Recipe { out: Item::Furnace, count: 1, needs: &[(Item::Stone, 30), (Item::CopperOre, 15), (Item::Clay, 2)], learn: Some((Skill::Mining, 1)) },
     Recipe { out: Item::PreservesJar, count: 1, needs: &[(Item::Wood, 40), (Item::Stone, 30), (Item::Coal, 5)], learn: Some((Skill::Farming, 3)) },
     Recipe { out: Item::Mill, count: 1, needs: &[(Item::Stone, 40), (Item::Hardwood, 5)], learn: Some((Skill::Farming, 4)) },
+    Recipe { out: Item::CheesePress, count: 1, needs: &[(Item::Wood, 45), (Item::Stone, 45), (Item::CopperBar, 1)], learn: Some((Skill::Husbandry, 2)) },
+    Recipe { out: Item::Loom, count: 1, needs: &[(Item::Wood, 60), (Item::Fiber, 30), (Item::Hardwood, 2)], learn: Some((Skill::Husbandry, 4)) },
     Recipe { out: Item::BeeHouse, count: 1, needs: &[(Item::Wood, 40), (Item::Coal, 4), (Item::IronBar, 1)], learn: Some((Skill::Foraging, 3)) },
     Recipe { out: Item::GoodSprinkler, count: 1, needs: &[(Item::IronBar, 1), (Item::GoldBar, 1), (Item::Quartz, 1)], learn: Some((Skill::Farming, 6)) },
     Recipe { out: Item::Crate, count: 1, needs: &[(Item::Wood, 15)], learn: Some((Skill::Crafting, 1)) },

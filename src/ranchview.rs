@@ -53,9 +53,14 @@ struct GoodMark(u32);
 #[derive(Component)]
 struct RanchThing;
 
+/// A farm house's model and its scale when small.
+#[derive(Component)]
+struct HouseModel(House, f32);
+
 #[derive(Resource, Default)]
 pub struct RanchShown {
     houses: Vec<House>,
+    greenhouse: bool,
     /// the animals shown: id, entity, whether grown
     animals: Vec<(u32, Entity, bool)>,
     /// where each animal is now (for reaching it)
@@ -102,6 +107,7 @@ fn sync_ranch(
         commands.spawn((
             WorldAssetRoot(server.load(GltfAssetLabel::Scene(0).from_asset(path))),
             Transform::from_xyz(p.x, y - 0.05, p.y).with_scale(Vec3::splat(scale)),
+            HouseModel(h, scale),
             RanchThing,
             DespawnOnExit(AppState::Playing),
         ));
@@ -118,6 +124,13 @@ fn sync_ranch(
             RanchThing,
             DespawnOnExit(AppState::Playing),
         ));
+    }
+    // the greenhouse: a wooden frame with glass all round and a glass roof, the door in the south
+    if game.farm.greenhouse && !shown.greenhouse {
+        if let Some(c) = colliders.as_mut() {
+            shown.greenhouse = true;
+            spawn_greenhouse(&mut commands, &terrain, c, &mut meshes, &mut mats);
+        }
     }
     // the animals
     let want: Vec<(u32, bool)> = game.ranch.animals.iter().map(|a| (a.id, a.grown(game.day))).collect();
@@ -172,6 +185,94 @@ fn sync_ranch(
             .id();
         commands.entity(root).add_child(mark);
         shown.animals.push((a.id, root, grown));
+    }
+}
+
+fn spawn_greenhouse(commands: &mut Commands, terrain: &Terrain, colliders: &mut Colliders, meshes: &mut Assets<Mesh>, mats: &mut Assets<StandardMaterial>) {
+    use crate::world::layout::{GREENHOUSE_HALF as H, GREENHOUSE_POS as C};
+    use crate::world::meshgen::*;
+    let y = terrain.height(C.x, C.y) - 0.05;
+    let wall_h = 2.8;
+    let ridge = 4.4;
+    let mut frame = MeshBuf::default();
+    let mut glass = MeshBuf::default();
+    let wood = lin(0xf2ece0);
+    let base = lin(0x8a6a4a);
+    // a low brick base and posts every ~2 m
+    for (a, b) in [(Vec2::new(-H.x, -H.y), Vec2::new(H.x, -H.y)), (Vec2::new(-H.x, H.y), Vec2::new(H.x, H.y)), (Vec2::new(-H.x, -H.y), Vec2::new(-H.x, H.y)), (Vec2::new(H.x, -H.y), Vec2::new(H.x, H.y))] {
+        let len = a.distance(b);
+        let mid = (a + b) * 0.5;
+        let along_x = (a.y - b.y).abs() < 0.01;
+        let (sx, sz) = if along_x { (len, 0.3) } else { (0.3, len) };
+        let south = along_x && a.y > 0.0;
+        if south {
+            // (two pieces either side of the door)
+            for side in [-1.0f32, 1.0] {
+                let w = H.x - 1.1;
+                let cx = side * (1.1 + w * 0.5);
+                frame.add_solid(&cuboid(w, 0.6, 0.3), Transform::from_xyz(cx, 0.3, mid.y), base);
+                glass.add_solid(&cuboid(w, wall_h - 0.6, 0.05), Transform::from_xyz(cx, 0.6 + (wall_h - 0.6) * 0.5, mid.y), LinearRgba::WHITE);
+            }
+            frame.add_solid(&cuboid(2.4, 0.2, 0.25), Transform::from_xyz(0.0, 2.4, mid.y), wood);
+        } else {
+            frame.add_solid(&cuboid(sx, 0.6, sz), Transform::from_xyz(mid.x, 0.3, mid.y), base);
+            glass.add_solid(&cuboid(if along_x { len } else { 0.05 }, wall_h - 0.6, if along_x { 0.05 } else { len }), Transform::from_xyz(mid.x, 0.6 + (wall_h - 0.6) * 0.5, mid.y), LinearRgba::WHITE);
+        }
+        let n = (len / 2.0).ceil() as i32;
+        for i in 0..=n {
+            let p = a + (b - a) * (i as f32 / n as f32);
+            if south && p.x.abs() < 1.0 {
+                continue;
+            }
+            frame.add_solid(&cuboid(0.14, wall_h, 0.14), Transform::from_xyz(p.x, wall_h * 0.5, p.y), wood);
+            // (and what keeps the player out of the glass)
+            if !(south && p.x.abs() < 1.6) {
+                colliders.add(C + p, 0.45);
+            }
+        }
+        // the colliders between the posts
+        let m = (len / 0.9).ceil() as i32;
+        for i in 0..=m {
+            let p = a + (b - a) * (i as f32 / m as f32);
+            if !(south && p.x.abs() < 1.6) {
+                colliders.add(C + p, 0.4);
+            }
+        }
+        frame.add_solid(&cuboid(sx.max(0.14), 0.14, sz.max(0.14)), Transform::from_xyz(mid.x, wall_h, mid.y), wood);
+    }
+    // the roof: two sloping glass sides and a ridge beam, gables of glass
+    let slope = Vec2::new(H.y, ridge - wall_h);
+    let ang = slope.y.atan2(slope.x);
+    let len = slope.length();
+    for side in [-1.0f32, 1.0] {
+        let tf = Transform::from_xyz(0.0, wall_h + (ridge - wall_h) * 0.5, side * H.y * 0.5).with_rotation(Quat::from_rotation_x(side * ang));
+        glass.add_solid(&cuboid(H.x * 2.0, 0.05, len), tf, LinearRgba::WHITE);
+        for i in 0..=((H.x * 2.0 / 2.0).ceil() as i32) {
+            let x = -H.x + i as f32 * 2.0 * H.x / (H.x * 2.0 / 2.0).ceil();
+            frame.add_solid(&cuboid(0.1, 0.1, len), tf.with_translation(Vec3::new(x, tf.translation.y, tf.translation.z)), wood);
+        }
+    }
+    frame.add_solid(&cuboid(H.x * 2.0 + 0.2, 0.18, 0.18), Transform::from_xyz(0.0, ridge, 0.0), wood);
+    commands.spawn((Mesh3d(meshes.add(frame.build())), MeshMaterial3d(mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.8, ..default() })), Transform::from_xyz(C.x, y, C.y), RanchThing, DespawnOnExit(AppState::Playing)));
+    commands.spawn((
+        Mesh3d(meshes.add(glass.build())),
+        MeshMaterial3d(mats.add(StandardMaterial { base_color: Color::srgba(0.78, 0.92, 0.96, 0.28), alpha_mode: AlphaMode::Blend, perceptual_roughness: 0.15, double_sided: true, cull_mode: None, ..default() })),
+        Transform::from_xyz(C.x, y, C.y),
+        bevy::light::NotShadowCaster,
+        crate::paint::KeepStandard,
+        RanchThing,
+        DespawnOnExit(AppState::Playing),
+    ));
+}
+
+/// The houses made bigger stand bigger.
+fn scale_houses(game: Res<Game>, mut q: Query<(&HouseModel, &mut Transform)>) {
+    if !game.is_changed() {
+        return;
+    }
+    for (h, mut tf) in &mut q {
+        let s = h.1 * if game.ranch.big.contains(&h.0) { 1.22 } else { 1.0 };
+        tf.scale = Vec3::splat(s);
     }
 }
 
@@ -275,6 +376,54 @@ pub fn ranch_near(shown: &RanchShown, game: &Game, pos: Vec2, facing: Vec2) -> O
     None
 }
 
+/// The lost-and-found box by the door, there while something waits in it.
+#[derive(Component)]
+struct FoundBox;
+
+fn found_box(mut commands: Commands, game: Res<Game>, terrain: Res<Terrain>, server: Res<AssetServer>, q: Query<Entity, With<FoundBox>>) {
+    if !game.is_changed() {
+        return;
+    }
+    let want = game.found_waiting();
+    match (want, q.iter().next()) {
+        (true, None) => {
+            let p = crate::world::layout::FOUND_BOX;
+            commands.spawn((
+                WorldAssetRoot(server.load(GltfAssetLabel::Scene(0).from_asset("models/town/crate_A_big.gltf"))),
+                Transform::from_xyz(p.x, terrain.height(p.x, p.y), p.y).with_scale(Vec3::splat(1.1)),
+                FoundBox,
+                RanchThing,
+                DespawnOnExit(AppState::Playing),
+            ));
+        }
+        (false, Some(e)) => commands.entity(e).despawn(),
+        _ => {}
+    }
+}
+
+/// A sign above a machine whose work is done.
+#[derive(Component)]
+struct ReadyMark(crate::game::farm::Tile);
+
+fn machine_marks(mut commands: Commands, game: Res<Game>, time: Res<Time>, terrain: Res<Terrain>, mut q: Query<(Entity, &ReadyMark, &mut Transform)>, mut meshes: ResMut<Assets<Mesh>>, mut mats: ResMut<Assets<StandardMaterial>>, mut handles: Local<Option<(Handle<Mesh>, Handle<StandardMaterial>)>>) {
+    let ready: Vec<crate::game::farm::Tile> = game.farm.work.keys().copied().filter(|t| game.machine_ready(*t)).collect();
+    let t = time.elapsed_secs();
+    for (e, m, mut tf) in &mut q {
+        if !ready.contains(&m.0) {
+            commands.entity(e).despawn();
+        } else {
+            tf.translation.y = tf.translation.y.floor() + 0.6 + (t * 3.0).sin() * 0.08;
+        }
+    }
+    let shown: Vec<crate::game::farm::Tile> = q.iter().map(|(_, m, _)| m.0).collect();
+    let (mesh, mat) = handles.get_or_insert_with(|| (meshes.add(Sphere::new(0.18).mesh().ico(2).expect("sphere")), mats.add(StandardMaterial { base_color: Color::srgb(1.0, 0.85, 0.3), unlit: true, ..default() }))).clone();
+    for tile in ready.into_iter().filter(|t| !shown.contains(t)) {
+        let p = crate::game::farm::world_of(tile);
+        let y = terrain.height(p.x, p.y) + 2.0;
+        commands.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone()), Transform::from_xyz(p.x, y.floor() + 0.6, p.y), ReadyMark(tile), crate::paint::KeepStandard, RanchThing, DespawnOnExit(AppState::Playing)));
+    }
+}
+
 fn reset(mut shown: ResMut<RanchShown>) {
     *shown = RanchShown::default();
 }
@@ -285,7 +434,7 @@ impl Plugin for RanchViewPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<RanchShown>()
             .add_systems(OnEnter(AppState::Playing), reset)
-            .add_systems(Update, (sync_ranch, marks).run_if(in_state(AppState::Playing)).after(crate::session::SessionSet))
+            .add_systems(Update, (sync_ranch, marks, scale_houses, machine_marks, found_box).run_if(in_state(AppState::Playing)).after(crate::session::SessionSet))
             .add_systems(Update, wander.run_if(sim_running).run_if(in_state(AppState::Playing)).before(crate::player::PlayerSet));
     }
 }

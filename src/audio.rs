@@ -106,9 +106,11 @@ fn event_sounds(mut events: MessageReader<GameEvent>, mut sfx: MessageWriter<Sfx
             Ev::RockHit { .. } => Sfx { id: "hit_1", volume: 0.6 },
             Ev::Hurt(_) => Sfx { id: "hit_metal", volume: 0.6 },
             Ev::Floor(_) => Sfx { id: "chest_open", volume: 0.5 },
+            Ev::Caught(_) => Sfx { id: "loot_item", volume: 0.9 },
+            Ev::Loaded(..) => Sfx { id: "gather", volume: 0.6 },
             Ev::Inside(_) => Sfx { id: "chest_open", volume: 0.4 },
             Ev::Furnished(..) => Sfx { id: "gather", volume: 0.6 },
-            Ev::HomeUpgraded(_) | Ev::Decorated => Sfx { id: "quest_complete", volume: 0.9 },
+            Ev::HomeUpgraded(_) | Ev::Decorated | Ev::GreenhouseBuilt | Ev::Enlarged(_) => Sfx { id: "quest_complete", volume: 0.9 },
             _ => continue,
         };
         sfx.write(s);

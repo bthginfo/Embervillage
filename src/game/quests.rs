@@ -32,6 +32,11 @@ pub enum Goal {
     Earn(u64),
     Requests(u32),
     Friends(u32),
+    Fish(u32),
+    MineFloor(u32),
+    Animals(u32),
+    Cook(u32),
+    Greenhouse,
 }
 
 pub const STORY: &[StoryStep] = &[
@@ -115,6 +120,46 @@ pub const STORY: &[StoryStep] = &[
         money: 1000,
         items: &[],
     },
+    StoryStep {
+        title: "Am Wasser",
+        text: "Kuno, der alte Fischer, sitzt meist am Steg an der Sonnenküste oder am Spiegelsee (Karte: M). Sprich mit ihm, hol dir eine Angel und fang fünf Fische.",
+        giver: Npc::Kuno,
+        goal: Goal::Fish(5),
+        money: 400,
+        items: &[(Item::Tea, 2)],
+    },
+    StoryStep {
+        title: "Tief im Berg",
+        text: "Bruno erzählt vom Kupferstollen im Norden. Nimm den Aufzug hinab und schaff es bis Ebene 5.",
+        giver: Npc::Bruno,
+        goal: Goal::MineFloor(5),
+        money: 600,
+        items: &[(Item::CopperBar, 5)],
+    },
+    StoryStep {
+        title: "Gackern auf dem Hof",
+        text: "Marta hilft dir mit den ersten Tieren. Bau bei ihr einen Hühnerstall oder Kuhstall und hol dir zwei Tiere.",
+        giver: Npc::Marta,
+        goal: Goal::Animals(2),
+        money: 800,
+        items: &[(Item::Hay, 30)],
+    },
+    StoryStep {
+        title: "Ein warmes Zuhause",
+        text: "Ole schwört auf Hausmannskost. Lass dein Haus bei Greta in der Schreinerei ausbauen (dann gibt es eine Küche) und koche drei Gerichte.",
+        giver: Npc::Ole,
+        goal: Goal::Cook(3),
+        money: 1000,
+        items: &[(Item::Flour, 5)],
+    },
+    StoryStep {
+        title: "Grün das ganze Jahr",
+        text: "Hanne träumt von frischem Gemüse im Winter. Lass hinter deinem Haus ein Gewächshaus bauen.",
+        giver: Npc::Hanne,
+        goal: Goal::Greenhouse,
+        money: 2500,
+        items: &[(Item::StrawberrySeeds, 10)],
+    },
 ];
 
 /// A request on the board.
@@ -173,9 +218,12 @@ impl Quests {
             let (item, lo, hi) = *r.pick(wanted(season));
             let count = r.int(lo as i32, hi as i32) as u32;
             let giver = *r.pick(&Npc::ALL);
-            let reward = ((item.def().sell.max(5) as u64 * count as u64 * 5 / 2) / 10 * 10).max(60);
+            let reward = ((item.def().sell.max(2) as u64 * count as u64 * 5 / 2) / 10 * 10).max(60);
+            // (what grows slowly gets time to grow)
+            let slow = matches!(item, Item::Cauliflower | Item::Melon | Item::Pumpkin | Item::Blueberry | Item::Corn | Item::Grape | Item::Strawberry | Item::Tomato | Item::Kale);
+            let days = if slow { r.int(12, 16) } else { r.int(3, 6) } as u32;
             self.next_id += 1;
-            self.board.push(Request { id: self.next_id, giver, item, count, reward, until: day + r.int(3, 6) as u32, accepted: false });
+            self.board.push(Request { id: self.next_id, giver, item, count, reward, until: day + days, accepted: false });
         }
     }
 }
@@ -198,6 +246,11 @@ impl Game {
             Goal::Earn(n) => (self.stats.earned, n),
             Goal::Requests(n) => (self.quests.requests_done as u64, n as u64),
             Goal::Friends(n) => (friends, n as u64),
+            Goal::Fish(n) => (self.stats.caught as u64, n as u64),
+            Goal::MineFloor(n) => (self.mine.deepest as u64, n as u64),
+            Goal::Animals(n) => (self.ranch.animals.len() as u64, n as u64),
+            Goal::Cook(n) => (self.stats.cooked as u64, n as u64),
+            Goal::Greenhouse => (u64::from(self.farm.greenhouse), 1),
         })
     }
 
@@ -229,6 +282,7 @@ impl Game {
                     self.give(Stack::new(*i, *c), ev);
                 }
                 self.befriend(n, 60);
+                ev.push(Ev::Said(n, thanks(n)));
                 ev.push(Ev::QuestDone(s.title, s.money));
                 self.quests.story += 1;
                 self.quests.story_ready = false;
@@ -245,6 +299,7 @@ impl Game {
         self.stats.earned += r.reward;
         ev.push(Ev::Money(r.reward as i64));
         self.befriend(n, 90);
+        ev.push(Ev::Said(n, thanks(n)));
         self.quests.requests_done += 1;
         self.xp(Skill::Foraging, 10, ev);
         ev.push(Ev::QuestDone("Bitte erfüllt", r.reward));
@@ -312,6 +367,21 @@ mod tests {
     }
 
     #[test]
+    fn the_later_story_leads_to_the_greenhouse() {
+        let mut g = Game::new(5, "T", "H", 0);
+        g.quests.story = STORY.iter().position(|s| s.goal == Goal::Greenhouse).unwrap();
+        g.money = 100_000;
+        for (it, n) in [(Item::Wood, 300), (Item::Stone, 100), (Item::CopperBar, 10)] {
+            g.apply(Cmd::Pick(it, n)).unwrap();
+        }
+        g.clock = 10 * 60;
+        let ev = g.apply(Cmd::BuildGreenhouse).unwrap();
+        assert!(ev.iter().any(|e| matches!(e, Ev::QuestReady(_, Npc::Hanne))), "{ev:?}");
+        g.apply(Cmd::HandIn(Npc::Hanne)).unwrap();
+        assert_eq!(g.quests.story, STORY.len());
+    }
+
+    #[test]
     fn requests_ask_for_what_the_season_has() {
         for s in [Season::Spring, Season::Summer, Season::Autumn, Season::Winter] {
             for (it, _, _) in wanted(s) {
@@ -321,4 +391,9 @@ mod tests {
             }
         }
     }
+}
+
+/// What a villager says when something is handed in (the mayor stays formal).
+fn thanks(n: Npc) -> String {
+    if n == Npc::Albrecht { "Vielen Dank! Genau das habe ich gebraucht." } else { "Danke dir! Genau das habe ich gebraucht." }.to_string()
 }

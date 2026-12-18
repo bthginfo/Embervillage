@@ -100,16 +100,16 @@ impl Npc {
                 loves: &[Item::GoldBar, Item::Ruby, Item::PumpkinSoup],
                 likes: &[Item::CopperBar, Item::IronBar, Item::Coal, Item::BakedPotato],
                 hates: &[Item::Dandelion, Item::Chamomile],
-                hello: "Hm. Du bist also die mit dem Hof. Wenn deine Werkzeuge stumpf werden, komm her. Ich mache sie besser.",
+                hello: "Hm. Du hast also den alten Hof übernommen. Wenn deine Werkzeuge stumpf werden, komm her. Ich mache sie besser.",
                 lines: &[
                     "Kupfer, Eisen, Gold. In der Reihenfolge. Keine Abkürzungen.",
-                    "Die alte Mine in den Kupferbergen war lange zu. Vielleicht nicht mehr lange.",
+                    "Die alte Mine in den Kupferbergen ist wieder offen. Bring mir Erz, dann reden wir.",
                     "Ein gutes Werkzeug spart dir die halbe Kraft.",
                     "Hitze, Hammer, Geduld. Mehr braucht's nicht.",
                     "Kohle findest du in großen Felsbrocken. Und tiefer unten.",
                 ],
                 season_lines: ["Frühling. Die Esse ist trotzdem heiß.", "Im Sommer schwitzt man hier doppelt.", "Herbst ist Schmiedezeit. Alle wollen vor dem Winter fertig sein.", "Im Winter ist die Schmiede der wärmste Ort im Dorf. Komm ruhig rein."],
-                friend_lines: &["Du schlägst dich gut. Für eine Bäuerin. … Das war ein Lob.", "Wenn du je Glutgestein findest – bring's mir. Ich will sehen, was man daraus macht."],
+                friend_lines: &["Du schlägst dich gut. Für jemanden vom Acker. … Das war ein Lob.", "Wenn du je Glutgestein findest – bring's mir. Ich will sehen, was man daraus macht."],
             },
             Npc::Greta => &NpcDef {
                 name: "Greta",
@@ -137,7 +137,7 @@ impl Npc {
                 hello: "Na, eine neue Nase! Ich bin Ole, mir gehört die Tafelrunde. Wer hier arbeitet, hat auch einen guten Teller verdient.",
                 lines: &[
                     "Die Suppe ist heute besonders gut. Das sage ich jeden Tag, und jeden Tag stimmt's.",
-                    "Ab Mittag habe ich offen, bis Mitternacht.",
+                    "Ab elf habe ich offen, bis zehn am Abend.",
                     "Kuno erzählt wieder von der Goldflosse. Glaub ihm kein Wort. Oder doch?",
                     "Frische Zutaten vom Hof? Bring sie mir, dann wird's ein Fest.",
                     "Abends ist hier am meisten los. Komm vorbei!",
@@ -151,7 +151,7 @@ impl Npc {
                 loves: &[Item::Cheese, Item::Cloth, Item::Pumpkin],
                 likes: &[Item::Hay, Item::Wheat, Item::Milk, Item::Egg],
                 hates: &[Item::BatWing],
-                hello: "Hallo! Ich kümmere mich um die Tiere hier. Hühner, Kühe, Schafe – wenn du je welche willst, bin ich deine Frau.",
+                hello: "Hallo! Ich kümmere mich um die Tiere hier. Hühner, Kühe, Schafe – wenn du je welche willst, komm zu mir.",
                 lines: &[
                     "Ein glückliches Huhn legt größere Eier. Das ist Wissenschaft.",
                     "Heu kaufen kannst du bei mir. Tiere brauchen jeden Tag Futter.",
@@ -172,7 +172,7 @@ impl Npc {
                     "Glimmbach ist klein, aber es hat ein großes Herz.",
                     "Am Brunnen hängen die Aufträge. Helfen Sie, wo Sie können – das Dorf dankt es Ihnen.",
                     "Früher kamen Händler von weit her. Vielleicht wieder, wenn Ihr Hof gedeiht.",
-                    "Das Rathaus steht allen offen. Nur nicht nach sechs.",
+                    "Das Rathaus steht allen offen. Nur nicht nach drei.",
                 ],
                 season_lines: ["Der Frühling ist die Zeit der guten Vorsätze.", "Im Sommer feiern wir am Strand. Fast immer.", "Herbst: Erntezeit. Die beste Zeit des Jahres.", "Im Winter rückt das Dorf zusammen."],
                 friend_lines: &["Ich bin sehr froh, dass Sie gekommen sind.", "Ihre Großtante wäre stolz auf Sie."],
@@ -183,7 +183,7 @@ impl Npc {
                 loves: &[Item::Strawberry, Item::Seashell, Item::CrystalFruit],
                 likes: &[Item::Dandelion, Item::Raspberry, Item::Blueberry, Item::Coral],
                 hates: &[Item::Coal, Item::Fertilizer],
-                hello: "Hi! Bist du die vom alten Hof? Da gibt's einen Teich! Und manchmal Frösche! Darf ich mal kommen?",
+                hello: "Hi! Wohnst du jetzt auf dem alten Hof? Da gibt's einen Teich! Und manchmal Frösche! Darf ich mal kommen?",
                 lines: &[
                     "Ich sammle Muscheln. Am Strand im Süden gibt's die schönsten!",
                     "Opa Kuno sagt, im Spiegelsee wohnt ein goldener Fisch. So groß wie ich!",
@@ -192,7 +192,7 @@ impl Npc {
                     "Im Wald gibt's Stellen, wo Pilze im Kreis wachsen. Unheimlich, oder?",
                 ],
                 season_lines: ["Löwenzahn! Ich puste alle aus!", "Sommerferien! Endlich!", "Im Herbst kann man durch die Blätter springen.", "Schneeballschlacht? Morgen? Bitte?"],
-                friend_lines: &["Du bist meine allerbeste erwachsene Freundin.", "Ich hab dir ein Bild gemalt. Es ist ein Huhn. Oder eine Kuh. Such's dir aus."],
+                friend_lines: &["Von allen Erwachsenen magst du mich am liebsten. Und ich dich.", "Ich hab dir ein Bild gemalt. Es ist ein Huhn. Oder eine Kuh. Such's dir aus."],
             },
             Npc::Kuno => &NpcDef {
                 name: "Kuno",
@@ -208,7 +208,7 @@ impl Npc {
                     "Geduld ist das Einzige, was man beim Fischen braucht. Und ein Köder.",
                 ],
                 season_lines: ["Im Frühling ziehen die Forellen den Bach hinauf.", "Sommer. Zu warm für Fische, zu warm für mich.", "Im Herbst kommt der Lachs.", "Eisfischen? Nein danke. Ich bleib beim Ofen."],
-                friend_lines: &["Du hast ein ruhiges Gemüt. Daraus wird mal eine gute Fischerin.", "Ich zeig dir irgendwann meine geheime Stelle. Irgendwann."],
+                friend_lines: &["Du hast ein ruhiges Gemüt. Daraus wird mal was beim Fischen.", "Ich zeig dir irgendwann meine geheime Stelle. Irgendwann."],
             },
             Npc::Selma => &NpcDef {
                 name: "Selma",
@@ -314,9 +314,7 @@ impl Npc {
             Taste::Love
         } else if d.likes.contains(&it) {
             Taste::Like
-        } else if d.hates.contains(&it) {
-            Taste::Hate
-        } else if matches!(it.cat(), Cat::Tool | Cat::Machine | Cat::Furniture) {
+        } else if d.hates.contains(&it) || matches!(it.cat(), Cat::Tool | Cat::Machine | Cat::Furniture) {
             Taste::Hate
         } else {
             Taste::Neutral
@@ -392,9 +390,16 @@ impl Game {
             b.met = true;
             ev.push(super::Ev::Met(n));
         }
-        if b.talked != Some(day) {
-            b.talked = Some(day);
+        let talked_today = b.talked == Some(day);
+        b.talked = Some(day);
+        if !talked_today {
             self.befriend(n, 12);
+        }
+        // (the fisher gives the newcomer an old rod of his, and another one to whoever lost theirs)
+        let rod_somewhere = self.inv.has(Item::FishingRod, 1) || self.farm.chests.values().flatten().flatten().any(|s| s.item == Item::FishingRod);
+        if n == Npc::Kuno && !rod_somewhere {
+            self.give(super::items::Stack::new(Item::FishingRod, 1), ev);
+            ev.push(super::Ev::Note("Kuno schenkt dir seine alte Angel. „Am Wasser X drücken. Wenn's zieht: A!“".into()));
         }
         ev.push(super::Ev::Said(n, line));
     }
@@ -402,7 +407,7 @@ impl Game {
     /// Give them what is in the hand (once a day, twice a week).
     pub(super) fn gift(&mut self, n: Npc, ev: &mut Vec<super::Ev>) -> Result<(), super::No> {
         let Some(st) = self.in_hand() else { return super::no("Du hast nichts in der Hand.") };
-        if st.item.is_tool() || !st.item.sellable() {
+        if st.item.is_tool() || (!st.item.sellable() && st.item != Item::Hay) {
             return super::no(format!("{} willst du behalten.", st.item.name()));
         }
         let b = self.bond(n);

@@ -317,12 +317,14 @@ fn sword(
     anim.trigger(Anim::Slice);
     anim.rate = 1.5;
     mv.busy = 0.35;
-    if !game.has_talent(crate::game::talents::Talent::Klingenmeister) {
+    // (worn out, the blade still swings, but only weakly)
+    let tired = game.energy <= 0.0;
+    if !tired && !game.has_talent(crate::game::talents::Talent::Klingenmeister) {
         cmds.write(PlayerCommand(Cmd::Tire(0.8)));
     }
     let pp = flat(ptf.translation);
     let f = mv.facing.normalize_or_zero();
-    let dmg = game.sword_damage();
+    let dmg = game.sword_damage() * if tired { 0.4 } else { 1.0 };
     for (e, tf, mut fb, mut fa) in &mut q {
         if fb.hp <= 0.0 {
             continue;

@@ -54,8 +54,8 @@ pub fn walkable(p: Vec2) -> bool {
 /// The model of a piece of furniture, its scale and how high it stands.
 fn model_of(it: Item) -> Option<(&'static str, f32, f32)> {
     Some(match it {
-        Item::Bed => ("models/dungeon/bed_decorated.glb", 0.62, 0.0),
-        Item::BigBed => ("models/dungeon/bed_decorated.glb", 0.75, 0.0),
+        Item::Bed => ("models/dungeon/bed_decorated.glb", 0.8, 0.0),
+        Item::BigBed => ("models/dungeon/bed_decorated.glb", 0.95, 0.0),
         Item::Table => ("models/dungeon/table_medium_tablecloth_decorated_B.glb", 0.75, 0.0),
         Item::LongTable => ("models/dungeon/table_long_decorated_A.glb", 0.7, 0.0),
         Item::Chair => ("models/dungeon/chair.glb", 0.95, 0.0),
@@ -120,6 +120,18 @@ fn sync_house(mut commands: Commands, game: Res<Game>, mut shown: ResMut<HouseSh
     let mut floor = MeshBuf::default();
     let fc = lin(FLOORS[home.floor.min(3) as usize]);
     floor.add_solid(&cuboid(size.x + 0.8, 0.3, size.y + 0.8), Transform::from_xyz(mid.x, -0.15, mid.y), fc * 0.7);
+    // (all round the room only darkness: four wide dark strips hide the open land out here)
+    let dark = lin(0x16110d);
+    let (fw, fh) = (size.x + 0.8, size.y + 0.8);
+    let far = 80.0;
+    for (c, s) in [
+        (Vec2::new(mid.x, mid.y - fh * 0.5 - far * 0.5), Vec2::new(fw + far * 2.0, far)),
+        (Vec2::new(mid.x, mid.y + fh * 0.5 + far * 0.5), Vec2::new(fw + far * 2.0, far)),
+        (Vec2::new(mid.x - fw * 0.5 - far * 0.5, mid.y), Vec2::new(far, fh)),
+        (Vec2::new(mid.x + fw * 0.5 + far * 0.5, mid.y), Vec2::new(far, fh)),
+    ] {
+        floor.add_solid(&cuboid(s.x, 0.2, s.y), Transform::from_xyz(c.x, 0.0, c.y), dark);
+    }
     let boards = home.floor != 3;
     if boards {
         let n = (size.x / 0.5) as i32;
@@ -280,7 +292,7 @@ pub fn wake_spot(game: &Game) -> Option<Vec2> {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum HouseNear {
     Door,
-    Bed,
+    Bed(Cell),
     Kitchen,
     Furniture(Cell),
     /// a free cell ahead (to set something down)
@@ -299,9 +311,10 @@ pub fn house_near(game: &Game, pos: Vec2, facing: Vec2) -> Option<HouseNear> {
         return Some(HouseNear::Kitchen);
     }
     if let Some((it, _)) = home.furniture.get(&target) {
-        return Some(if matches!(it, Item::Bed | Item::BigBed) { HouseNear::Bed } else { HouseNear::Furniture(target) });
+        return Some(if matches!(it, Item::Bed | Item::BigBed) { HouseNear::Bed(target) } else { HouseNear::Furniture(target) });
     }
-    if pos.distance(cell_center(home.door())) < 1.6 {
+    // (by the door, facing into the room, one may still set something down)
+    if pos.distance(cell_center(home.door())) < 1.6 && (facing.y > -0.5 || !home.free(target)) {
         return Some(HouseNear::Door);
     }
     home.free(target).then_some(HouseNear::Free(target))

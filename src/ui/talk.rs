@@ -25,6 +25,9 @@ enum Opt {
     Bye,
 }
 
+/// The chest's places come first in the chest panel's cursor, then the backpack's.
+const CHEST: usize = crate::game::machines::CHEST_SLOTS;
+
 #[derive(Resource, Default)]
 struct TalkState {
     line: String,
@@ -95,6 +98,15 @@ fn services(game: &Game, shop: ShopId) -> Vec<Service> {
                     cmd: Cmd::UpgradeHome,
                 });
             }
+            if !game.farm.greenhouse {
+                let (m, w, s, c) = game.greenhouse_cost();
+                v.push(Service {
+                    label: "Gewächshaus bauen: alles wächst das ganze Jahr".to_string(),
+                    cost: format!("{} + {w} Holz + {s} Stein + {c} Kupferbarren", super::money(m)),
+                    ok: game.money >= m && game.inv.has(Item::Wood, w) && game.inv.has(Item::Stone, s) && game.inv.has(Item::CopperBar, c),
+                    cmd: Cmd::BuildGreenhouse,
+                });
+            }
             for (i, (name, cost)) in WALLS.iter().enumerate() {
                 if game.home.wall as usize != i {
                     v.push(Service { label: format!("Wände: {name}"), cost: super::money(*cost), ok: game.money >= *cost, cmd: Cmd::Decorate { wall: true, style: i as u8 } });
@@ -111,8 +123,7 @@ fn services(game: &Game, shop: ShopId) -> Vec<Service> {
                 if game.ranch.has(h) {
                     continue;
                 }
-                let (m, w, s) = h.cost();
-                let m = if game.has_talent(Talent::Baumeister) { m * 3 / 4 } else { m };
+                let (m, w, s) = game.build_cost(h);
                 v.push(Service {
                     label: format!("{} bauen", h.name()),
                     cost: format!("{} + {w} Holz + {s} Stein", super::money(m)),
@@ -127,11 +138,22 @@ fn services(game: &Game, shop: ShopId) -> Vec<Service> {
                 }
                 let n = game.ranch.count_in(d.house);
                 v.push(Service {
-                    label: format!("{} kaufen ({n}/{} im {})", d.name, d.house.room(), d.house.name()),
+                    label: format!("{} kaufen ({n}/{} im {})", d.name, game.ranch.room(d.house), d.house.name()),
                     cost: super::money(d.price),
-                    ok: game.money >= d.price && n < d.house.room(),
+                    ok: game.money >= d.price && n < game.ranch.room(d.house),
                     cmd: Cmd::BuyAnimal(k),
                 });
+            }
+            for h in [House::Coop, House::Barn] {
+                if game.ranch.has(h) && !game.ranch.big.contains(&h) {
+                    let (m, w, s) = game.enlarge_cost(h);
+                    v.push(Service {
+                        label: format!("{} vergrößern (Platz für {})", h.name(), h.room() * 2),
+                        cost: format!("{} + {w} Holz + {s} Stein", super::money(m)),
+                        ok: game.money >= m && game.inv.has(Item::Wood, w) && game.inv.has(Item::Stone, s),
+                        cmd: Cmd::Enlarge(h),
+                    });
+                }
             }
             if !game.ranch.animals.is_empty() {
                 let hay = game.inv.count(Item::Hay);
@@ -156,7 +178,10 @@ fn cook_list(game: &Game) -> Vec<Service> {
             let known = r.known(game);
             let needs: Vec<String> = r.needs.iter().map(|(i, n)| format!("{n}× {}", i.name())).collect();
             Service {
-                label: if known { r.out.name().to_string() } else { format!("{} (noch nicht gelernt)", r.out.name()) },
+                label: match (known, r.learn) {
+                    (false, Some((s, l))) => format!("{} (ab {} Stufe {l})", r.out.name(), s.name()),
+                    _ => r.out.name().to_string(),
+                },
                 cost: needs.join(", "),
                 ok: known && r.needs.iter().all(|(i, n)| game.inv.has(*i, *n)),
                 cmd: Cmd::Cook(r.out),
@@ -169,7 +194,7 @@ fn tab_names(shop: ShopId) -> &'static [&'static str] {
     match shop {
         ShopId::Smithy => &["Kaufen", "Verkaufen", "Schmiede"],
         ShopId::Ranch => &["Kaufen", "Verkaufen", "Tiere & Ställe"],
-        ShopId::Carpenter => &["Kaufen", "Verkaufen", "Haus"],
+        ShopId::Carpenter => &["Kaufen", "Verkaufen", "Haus & Hof"],
         _ => &["Kaufen", "Verkaufen"],
     }
 }
@@ -212,6 +237,10 @@ fn enter(mut ts: ResMut<TalkState>, open: Res<OpenPanel>, game: Res<Game>, mut c
         }
         OpenPanel::Lift | OpenPanel::Cook => {
             ts.lift = 0;
+        }
+        OpenPanel::Chest(_) => {
+            // (start on the backpack's first thing that is no tool)
+            ts.sell = CHEST + game.inv.slots.iter().position(|s| s.is_some_and(|s| !s.item.is_tool())).unwrap_or(0);
         }
         _ => {}
     }
@@ -268,7 +297,6 @@ fn talk_input(
                 match opts[ts.choice].0 {
                     Opt::HandIn => {
                         cmds.write(PlayerCommand(Cmd::HandIn(n)));
-                        ts.line = "Danke dir! Genau das habe ich gebraucht.".to_string();
                     }
                     Opt::Gift => {
                         cmds.write(PlayerCommand(Cmd::Gift(n)));
@@ -414,6 +442,42 @@ fn talk_input(
                 ts.dirty = true;
             }
         }
+        OpenPanel::Chest(tile) => {
+            for t in taps.read() {
+                if t.scope == TapScope::Shop {
+                    if ts.sell == t.index || t.confirm {
+                        controls.force(Btn::A);
+                    }
+                    ts.sell = t.index;
+                    ts.dirty = true;
+                }
+            }
+            if controls.back() {
+                close(&mut open, &mut next);
+                return;
+            }
+            if let Some(n) = controls.take_nav() {
+                // (six rows of ten: the chest's three, then the backpack's three)
+                let (r, c) = (ts.sell / 10, ts.sell % 10);
+                let (r, c) = match n {
+                    Nav::Up => ((r + 5) % 6, c),
+                    Nav::Down => ((r + 1) % 6, c),
+                    Nav::Left => (r, (c + 9) % 10),
+                    Nav::Right => (r, (c + 1) % 10),
+                };
+                ts.sell = r * 10 + c;
+                ts.dirty = true;
+            }
+            ts.sell = ts.sell.min(CHEST + BACKPACK - 1);
+            if controls.confirm() {
+                if ts.sell < CHEST {
+                    cmds.write(PlayerCommand(Cmd::ChestTake { tile, index: ts.sell }));
+                } else {
+                    cmds.write(PlayerCommand(Cmd::ChestPut { tile, slot: ts.sell - CHEST }));
+                }
+                ts.dirty = true;
+            }
+        }
         OpenPanel::Cook => {
             let list = cook_list(&game);
             let n = list.len();
@@ -499,7 +563,7 @@ fn draw_talk(
     old: Query<Entity, With<TalkRoot>>,
     mut shown: Local<OpenPanel>,
 ) {
-    let want = matches!(*open, OpenPanel::Talk(_) | OpenPanel::Shop(_) | OpenPanel::Board | OpenPanel::Lift | OpenPanel::Cook);
+    let want = matches!(*open, OpenPanel::Talk(_) | OpenPanel::Shop(_) | OpenPanel::Board | OpenPanel::Lift | OpenPanel::Cook | OpenPanel::Chest(_));
     if !want {
         if *shown != OpenPanel::None {
             for e in &old {
@@ -699,6 +763,41 @@ fn draw_talk(
                         let _ = price;
                         hint_row(p, &ga, device, &[(Btn::A, "Alle verkaufen"), (Btn::X, "Eins verkaufen"), (Btn::LB, "Kaufen"), (Btn::B, "Zurück")]);
                     }
+                });
+            });
+        }
+        OpenPanel::Chest(tile) => {
+            let empty = vec![None; CHEST];
+            let chest = game.farm.chests.get(&tile).unwrap_or(&empty);
+            commands.entity(root).with_children(|bg| {
+                bg.spawn((panel(Val::Auto, Val::Auto), GrowPanel)).with_children(|p| {
+                    p.spawn(text(&ga, if tile == crate::game::machines::FOUND { "Fundkiste" } else { "Truhe" }, FontKind::Title, 26.0, HONEY_HI));
+                    p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(14), ..default() }).with_children(|r| {
+                        r.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(4), ..default() }).with_children(|g| {
+                            for row in 0..CHEST / 10 {
+                                g.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(4), ..default() }).with_children(|rw| {
+                                    for c in 0..10 {
+                                        let i = row * 10 + c;
+                                        super::menu::slot_box(rw, &ga, &mut icons, &mut images, chest.get(i).copied().flatten(), ts.sell == i, false, Tappable::Select(TapScope::Shop, i), false);
+                                    }
+                                });
+                            }
+                            g.spawn(Node { height: px(10), ..default() });
+                            g.spawn(text(&ga, "Rucksack", FontKind::Bold, 16.0, CREAM_DIM));
+                            for row in 0..BACKPACK / 10 {
+                                g.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(4), ..default() }).with_children(|rw| {
+                                    for c in 0..10 {
+                                        let i = row * 10 + c;
+                                        super::menu::slot_box(rw, &ga, &mut icons, &mut images, game.inv.slots[i], ts.sell == CHEST + i, false, Tappable::Select(TapScope::Shop, CHEST + i), i < crate::game::HOTBAR);
+                                    }
+                                });
+                            }
+                        });
+                        let st = if ts.sell < CHEST { chest.get(ts.sell).copied().flatten() } else { game.inv.slots[ts.sell - CHEST] };
+                        item_info(r, &ga, &game, st);
+                    });
+                    let hint = if ts.sell < CHEST { "Herausnehmen" } else { "Hineinlegen" };
+                    hint_row(p, &ga, device, &[(Btn::A, hint), (Btn::B, "Schließen")]);
                 });
             });
         }

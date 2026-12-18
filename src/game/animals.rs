@@ -103,6 +103,9 @@ pub struct Ranch {
     /// hay in the feeders
     pub hay: u32,
     pub next_id: u32,
+    /// the houses made bigger
+    #[serde(default)]
+    pub big: Vec<House>,
 }
 
 impl Ranch {
@@ -112,19 +115,32 @@ impl Ranch {
             House::Barn => self.barn,
         }
     }
+    /// How many fit in this house.
+    pub fn room(&self, h: House) -> usize {
+        if self.big.contains(&h) {
+            h.room() * 2
+        } else {
+            h.room()
+        }
+    }
     pub fn count_in(&self, h: House) -> usize {
         self.animals.iter().filter(|a| a.kind.def().house == h).count()
     }
 }
 
 impl Game {
+    /// What building this house costs this player: money, wood, stone.
+    pub fn build_cost(&self, h: House) -> (u64, u32, u32) {
+        let (m, w, s) = h.cost();
+        let k = if self.has_talent(Talent::Baumeister) { 0.75 } else { 1.0 };
+        ((m as f32 * k) as u64, (w as f32 * k) as u32, (s as f32 * k) as u32)
+    }
+
     pub(super) fn build_house(&mut self, h: House, ev: &mut Vec<Ev>) -> Result<(), No> {
         if self.ranch.has(h) {
             return no(format!("Du hast schon einen {}.", h.name()));
         }
-        let (m, w, s) = h.cost();
-        let k = if self.has_talent(Talent::Baumeister) { 0.75 } else { 1.0 };
-        let (m, w, s) = ((m as f32 * k) as u64, (w as f32 * k) as u32, (s as f32 * k) as u32);
+        let (m, w, s) = self.build_cost(h);
         if self.money < m || !self.inv.has(Item::Wood, w) || !self.inv.has(Item::Stone, s) {
             return no(format!("Ein {} kostet {} Taler, {} Holz und {} Stein.", h.name(), m, w, s));
         }
@@ -144,12 +160,43 @@ impl Game {
         Ok(())
     }
 
+    /// What making a house bigger costs: money, wood, stone.
+    pub fn enlarge_cost(&self, h: House) -> (u64, u32, u32) {
+        let (m, w, s) = match h {
+            House::Coop => (4000, 200, 50),
+            House::Barn => (7000, 300, 150),
+        };
+        let k = if self.has_talent(Talent::Baumeister) { 0.75 } else { 1.0 };
+        ((m as f32 * k) as u64, (w as f32 * k) as u32, (s as f32 * k) as u32)
+    }
+
+    pub(super) fn enlarge(&mut self, h: House, ev: &mut Vec<Ev>) -> Result<(), No> {
+        if !self.ranch.has(h) {
+            return no(format!("Du hast noch keinen {}.", h.name()));
+        }
+        if self.ranch.big.contains(&h) {
+            return no("Größer geht es nicht.");
+        }
+        let (m, w, s) = self.enlarge_cost(h);
+        if self.money < m || !self.inv.has(Item::Wood, w) || !self.inv.has(Item::Stone, s) {
+            return no(format!("Dafür braucht Marta {m} Taler, {w} Holz und {s} Stein."));
+        }
+        self.money -= m;
+        self.stats.spent += m;
+        self.inv.take(Item::Wood, w);
+        self.inv.take(Item::Stone, s);
+        self.ranch.big.push(h);
+        ev.push(Ev::Money(-(m as i64)));
+        ev.push(Ev::Enlarged(h));
+        Ok(())
+    }
+
     pub(super) fn buy_animal(&mut self, k: Kind, ev: &mut Vec<Ev>) -> Result<(), No> {
         let d = k.def();
         if !self.ranch.has(d.house) {
             return no(format!("Für ein {} brauchst du erst einen {}.", d.name, d.house.name()));
         }
-        if self.ranch.count_in(d.house) >= d.house.room() {
+        if self.ranch.count_in(d.house) >= self.ranch.room(d.house) {
             return no(format!("Im {} ist kein Platz mehr.", d.house.name()));
         }
         if self.money < d.price {
@@ -171,7 +218,7 @@ impl Game {
         self.ranch.next_id += 1;
         let id = self.ranch.next_id;
         let used: Vec<&str> = self.ranch.animals.iter().map(|a| a.name.as_str()).collect();
-        let mut r = Rng::new(self.seed ^ id as u64 * 7717);
+        let mut r = Rng::new(self.seed ^ (id as u64 * 7717));
         let mut name = r.pick(NAMES).to_string();
         for _ in 0..20 {
             if !used.contains(&name.as_str()) {
@@ -266,7 +313,7 @@ impl Game {
         for k in Kind::ALL {
             let h = k.def().house;
             let parents = self.ranch.animals.iter().filter(|a| a.kind == k && a.grown(day) && a.love >= 500).count();
-            if parents >= 2 && self.ranch.has(h) && self.ranch.count_in(h) < h.room() && r.chance(if twice { 0.16 } else { 0.08 }) {
+            if parents >= 2 && self.ranch.has(h) && self.ranch.count_in(h) < self.ranch.room(h) && r.chance(if twice { 0.16 } else { 0.08 }) {
                 let id = self.new_animal(k, day);
                 let name = self.ranch.animals.last().map(|a| a.name.clone()).unwrap_or_default();
                 ev.push(Ev::Born(id));

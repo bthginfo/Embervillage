@@ -40,6 +40,10 @@ pub fn load(slot: usize) -> Result<Game, String> {
 /// Bring an older save up to date.
 fn migrate(mut g: Game) -> Game {
     g.version = SAVE_VERSION;
+    // (a game saved down in the mine goes on up on the island: the floor itself is not kept)
+    g.mine.floor = 0;
+    g.mine.broken.clear();
+    g.mine.hits.clear();
     g
 }
 
@@ -50,4 +54,20 @@ pub fn meta(slot: usize) -> Option<Meta> {
 
 pub fn delete(slot: usize) {
     let _ = std::fs::remove_file(path(slot));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_game_saved_in_the_mine_loads_up_on_the_island() {
+        let mut g = Game::new(1, "Test", "Hof", 0);
+        g.mine.floor = 7;
+        g.mine.broken.push(3);
+        let g: Game = serde_json::from_str(&serde_json::to_string(&g).expect("save")).expect("load");
+        let g = migrate(g);
+        assert_eq!(g.mine.floor, 0);
+        assert!(g.mine.broken.is_empty());
+    }
 }

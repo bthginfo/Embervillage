@@ -143,7 +143,8 @@ impl Game {
                 let it = forage_item(h, self.season(), spot, self.day).expect("forage");
                 // (a forager finds better ones)
                 let lvl = self.skills.level(Skill::Foraging) as f32;
-                let q = if r.chance(0.02 + lvl * 0.02) {
+                let ranger = if self.has_talent(super::talents::Talent::Waldlaeufer) { 0.15 } else { 0.0 };
+                let q = if r.chance(0.02 + lvl * 0.02 + ranger) {
                     2
                 } else if r.chance(0.1 + lvl * 0.04) {
                     1

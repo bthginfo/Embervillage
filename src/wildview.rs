@@ -193,7 +193,7 @@ fn stream_wild(
         let (mb, mat) = mesh_for(&game, &s);
         let mh = cache.entry(k.clone()).or_insert_with(|| meshes.add(mb.build())).clone();
         let y = terrain.height(s.pos.x, s.pos.y);
-        let turn = hash2(id as i32, 3, 91) * 6.28;
+        let turn = hash2(id as i32, 3, 91) * std::f32::consts::TAU;
         let mat = match mat {
             1 => mats.rock.clone(),
             2 => mats.bark.clone(),

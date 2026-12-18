@@ -186,6 +186,38 @@ impl Game {
         Ok(())
     }
 
+    /// What the greenhouse costs: money, wood, stone, copper bars.
+    pub fn greenhouse_cost(&self) -> (u64, u32, u32, u32) {
+        let k = if self.has_talent(Talent::Baumeister) { 0.75 } else { 1.0 };
+        ((20_000.0 * k) as u64, (300.0 * k) as u32, (100.0 * k) as u32, (10.0 * k) as u32)
+    }
+
+    pub(super) fn build_greenhouse(&mut self, ev: &mut Vec<Ev>) -> Result<(), No> {
+        self.carpenter_open()?;
+        if self.farm.greenhouse {
+            return no("Du hast schon ein Gewächshaus.");
+        }
+        let (m, w, s, c) = self.greenhouse_cost();
+        if self.money < m || !self.inv.has(Item::Wood, w) || !self.inv.has(Item::Stone, s) || !self.inv.has(Item::CopperBar, c) {
+            return no(format!("Dafür braucht Greta {m} Taler, {w} Holz, {s} Stein und {c} Kupferbarren."));
+        }
+        self.money -= m;
+        self.stats.spent += m;
+        self.inv.take(Item::Wood, w);
+        self.inv.take(Item::Stone, s);
+        self.inv.take(Item::CopperBar, c);
+        self.farm.greenhouse = true;
+        // (an older farm may still have weeds or stones on the plot)
+        // (the plot and a strip around it are cleared: no tree grows into the glass)
+        self.farm.objs.retain(|t, _| {
+            let d = (super::farm::world_of(*t) - crate::world::layout::GREENHOUSE_POS).abs();
+            !(d.x < crate::world::layout::GREENHOUSE_HALF.x + 2.5 && d.y < crate::world::layout::GREENHOUSE_HALF.y + 2.5)
+        });
+        ev.push(Ev::Money(-(m as i64)));
+        ev.push(Ev::GreenhouseBuilt);
+        Ok(())
+    }
+
     pub(super) fn decorate(&mut self, wall: bool, style: u8, ev: &mut Vec<Ev>) -> Result<(), No> {
         self.carpenter_open()?;
         let list = if wall { &WALLS } else { &FLOORS };
@@ -306,6 +338,31 @@ mod tests {
         // closed at night
         g.clock = 22 * 60;
         assert!(g.apply(Cmd::Decorate { wall: false, style: 2 }).is_err());
+    }
+
+    #[test]
+    fn the_greenhouse_grows_out_of_season() {
+        use crate::game::farm::in_greenhouse;
+        let mut g = at_carpenter();
+        let t = (0..crate::world::layout::FARM_W).flat_map(|x| (0..crate::world::layout::FARM_H).map(move |y| (x, y))).find(|t| in_greenhouse(*t)).expect("a greenhouse tile");
+        assert!(!g.farm.tillable(t), "not before it is built");
+        g.money = 30_000;
+        for (it, n) in [(Item::Wood, 300), (Item::Stone, 100), (Item::CopperBar, 10), (Item::MelonSeeds, 1)] {
+            g.apply(Cmd::Pick(it, n)).unwrap();
+        }
+        g.apply(Cmd::BuildGreenhouse).unwrap();
+        assert!(g.farm.tillable(t));
+        g.farm.soil.insert(t, crate::game::farm::Soil { watered: false, crop: None, fert: false });
+        g.selected = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == Item::MelonSeeds)).unwrap();
+        // (a summer crop in spring, inside)
+        g.apply(Cmd::UseOn(t)).unwrap();
+        assert!(g.farm.soil[&t].crop.is_some());
+        g.farm.soil.get_mut(&t).unwrap().watered = true;
+        g.apply(Cmd::Sleep).unwrap();
+        let c = g.farm.soil[&t].crop.unwrap();
+        assert!(!c.dead);
+        assert_eq!(c.age, 1);
+        assert!(!g.farm.soil[&t].watered, "rain does not water inside");
     }
 
     #[test]

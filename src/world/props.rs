@@ -171,7 +171,7 @@ fn v3(c: LinearRgba) -> Vec3 {
 /// A crystal: a six-sided shaft drawn to a point, each of its faces its own brightness (they glow of themselves, so
 /// it is by this that the faces are told apart).
 fn prism(mb: &mut MeshBuf, base: Vec3, dir: Vec3, h: f32, r: f32, col: LinearRgba, rng: &mut Rng) {
-    let rot = Quat::from_rotation_arc(Vec3::Y, dir.normalize_or(Vec3::Y)) * Quat::from_rotation_y(rng.f() * 6.28);
+    let rot = Quat::from_rotation_arc(Vec3::Y, dir.normalize_or(Vec3::Y)) * Quat::from_rotation_y(rng.f() * std::f32::consts::TAU);
     let shaft = h * rng.range(0.62, 0.8);
     let ring = |y: f32, k: f32, i: usize| {
         let a = i as f32 / 6.0 * std::f32::consts::TAU;
@@ -224,7 +224,7 @@ fn pebble(mb: &mut MeshBuf, at: Vec3, s: f32, col: LinearRgba, rng: &mut Rng) {
     let seed = rng.next_u32();
     let sc = Vec3::new(s * rng.range(0.8, 1.3), s * rng.range(0.45, 0.7), s * rng.range(0.8, 1.2));
     let hi = col * 1.25;
-    mb.add(&ico(1.0, sub), Transform::from_translation(at + Vec3::Y * sc.y * 0.4).with_scale(sc).with_rotation(Quat::from_rotation_y(rng.f() * 6.28)), move |lp, _, n| {
+    mb.add(&ico(1.0, sub), Transform::from_translation(at + Vec3::Y * sc.y * 0.4).with_scale(sc).with_rotation(Quat::from_rotation_y(rng.f() * std::f32::consts::TAU)), move |lp, _, n| {
         let _ = hash2((lp.x * 9.0) as i32, (lp.z * 9.0) as i32, seed);
         mix(col, hi, n.y * 0.5 + 0.4)
     });
@@ -1120,7 +1120,7 @@ pub fn generate(terrain: &Terrain, colliders: &mut Colliders, density: f32) -> (
                                 (_, k) => k,
                             };
                             let m = get(kind, rng.int(0, 3) as usize);
-                            let tf = Transform::from_xyz(x - origin.x, h - 0.1, z - origin.z).with_rotation(Quat::from_rotation_y(rng.f() * 6.28)).with_scale(Vec3::splat(scale));
+                            let tf = Transform::from_xyz(x - origin.x, h - 0.1, z - origin.z).with_rotation(Quat::from_rotation_y(rng.f() * std::f32::consts::TAU)).with_scale(Vec3::splat(scale));
                             plain.append(&m.transformed(tf));
                             if kind == PropKind::Crystal {
                                 colliders.add(p, 0.6 * scale);
@@ -1138,7 +1138,7 @@ pub fn generate(terrain: &Terrain, colliders: &mut Colliders, density: f32) -> (
                 for ix in 0..usteps {
                     let x = origin.x + (ix as f32 + ur.f()) * ustep;
                     let z = origin.z + (iz as f32 + ur.f()) * ustep;
-                    let (roll, pick, turn, scale) = (ur.f(), ur.f(), ur.f() * 6.28, ur.range(0.8, 1.3));
+                    let (roll, pick, turn, scale) = (ur.f(), ur.f(), ur.f() * std::f32::consts::TAU, ur.range(0.8, 1.3));
                     let p = Vec2::new(x, z);
                     let h = terrain.height(x, z);
                     if h < 0.7 || road_distance(p) < ROAD_HALF_WIDTH + 1.8 || terrain.normal(x, z).y < 0.82 || excluded(p) {

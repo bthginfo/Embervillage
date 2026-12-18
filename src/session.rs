@@ -98,6 +98,15 @@ fn apply_commands(
                             let sub = if *l == 1 { "Mehr Platz und eine Küche zum Kochen." } else { "Jetzt ist richtig Platz für Gäste." };
                             toasts.write(Toast::banner("Dein Haus ist gewachsen!", sub));
                         }
+                        Ev::Caught(f) => {
+                            toasts.write(Toast::info(&format!("Gefangen: {}!", f.name())));
+                        }
+                        Ev::GreenhouseBuilt => {
+                            toasts.write(Toast::banner("Gewächshaus gebaut!", "Drinnen wächst alles, zu jeder Jahreszeit. Gießen nicht vergessen."));
+                        }
+                        Ev::Enlarged(h) => {
+                            toasts.write(Toast::banner(&format!("{} vergrößert!", h.name()), "Jetzt ist Platz für doppelt so viele Tiere."));
+                        }
                         Ev::Decorated => {
                             toasts.write(Toast::info("Greta hat dein Haus verschönert."));
                         }
@@ -108,7 +117,7 @@ fn apply_commands(
                             toasts.write(Toast::info(&format!("Mine – Ebene {f}")));
                         }
                         Ev::Dropped(st) => {
-                            toasts.write(Toast::error(&format!("Kein Platz für {}× {}", st.count, st.item.name())));
+                            toasts.write(Toast::info(&format!("Kein Platz: {}× {} liegt in der Fundkiste an der Haustür.", st.count, st.item.name())));
                         }
                         _ => {}
                     }
@@ -153,6 +162,14 @@ pub fn save_now(game: &Game, s: &Session, toasts: &mut MessageWriter<Toast>) {
 #[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct SessionSet;
 
+/// When Android sends the app to the background, the day so far is kept (the system may close it there).
+fn save_on_suspend(mut ev: MessageReader<bevy::window::AppLifecycle>, game: Option<Res<Game>>, s: Res<Session>, mut toasts: MessageWriter<Toast>) {
+    let suspend = ev.read().any(|e| matches!(e, bevy::window::AppLifecycle::WillSuspend | bevy::window::AppLifecycle::Suspended));
+    if let (true, Some(game)) = (suspend, game) {
+        save_now(&game, &s, &mut toasts);
+    }
+}
+
 pub struct SessionPlugin;
 
 impl Plugin for SessionPlugin {
@@ -160,6 +177,7 @@ impl Plugin for SessionPlugin {
         app.add_message::<PlayerCommand>()
             .add_message::<GameEvent>()
             .init_resource::<Session>()
+            .add_systems(Update, save_on_suspend.run_if(in_state(AppState::Playing)))
             .init_resource::<Night>()
             .add_systems(Update, (tick_clock.run_if(in_world), apply_commands, sync_daylight).chain().in_set(SessionSet).run_if(in_state(AppState::Playing)).after(crate::player::PlayerSet));
     }

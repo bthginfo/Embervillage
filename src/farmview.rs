@@ -352,7 +352,7 @@ fn sync_farm(
             commands.entity(e).despawn();
         }
         let mh = fa.meshes.entry(k.clone()).or_insert_with(|| meshes.add(crop_mesh(c.id, c.stage(), c.ripe() || (c.grown() && c.id.def().regrow == 0), c.dead).build())).clone();
-        let turn = hash2(t.0, t.1, 77) * 6.28;
+        let turn = hash2(t.0, t.1, 77) * std::f32::consts::TAU;
         let e = commands.spawn((Mesh3d(mh), MeshMaterial3d(fa.plain.clone()), Transform::from_translation(h_at(*t) + Vec3::Y * 0.05).with_rotation(Quat::from_rotation_y(turn)), NotShadowCaster, FarmThing, DespawnOnExit(AppState::Playing))).id();
         shown.crops.insert(*t, (e, k));
     }
@@ -378,7 +378,7 @@ fn sync_farm(
             commands.entity(e).despawn();
         }
         let p = h_at(*t);
-        let turn = hash2(t.0, t.1, 91) * 6.28;
+        let turn = hash2(t.0, t.1, 91) * std::f32::consts::TAU;
         let e = if let Obj::Tree(_, v) = o {
             let (kind, var) = tree_kind(*v);
             let root = commands.spawn((Transform::from_translation(p).with_rotation(Quat::from_rotation_y(turn)).with_scale(Vec3::splat(0.62)), Visibility::default(), FarmThing, DespawnOnExit(AppState::Playing))).id();

@@ -9,6 +9,7 @@ pub mod crops;
 pub mod farm;
 pub mod home;
 pub mod items;
+pub mod machines;
 pub mod quests;
 pub mod shop;
 pub mod skills;
@@ -233,6 +234,11 @@ pub struct Stats {
     pub slain: u32,
     #[serde(default)]
     pub cooked: u32,
+    #[serde(default)]
+    pub fished: u32,
+    /// fish landed (not the ones that got away)
+    #[serde(default)]
+    pub caught: u32,
 }
 
 /// The whole game, as it is saved.
@@ -297,6 +303,8 @@ pub enum Cmd {
     Select(usize),
     /// use what is in the hand on this tile of the farm: a tool, a seed, a thing to set down, food is eaten
     UseOn(Tile),
+    /// a better hoe or can works a row: this tile and as many more as its level, on in this direction
+    UseRow(Tile, (i32, i32)),
     /// eat what is in the hand
     Eat,
     /// harvest the ripe crop on this tile, or take what lies on it
@@ -364,6 +372,20 @@ pub enum Cmd {
     TurnFurniture(home::Cell),
     /// make the house bigger (at the carpenter's)
     UpgradeHome,
+    /// build the greenhouse (at the carpenter's)
+    BuildGreenhouse,
+    /// make the hen house or the barn bigger (at Marta's)
+    Enlarge(animals::House),
+    /// put what is in the hand into the machine on this tile
+    LoadMachine(Tile),
+    /// take what the machine on this tile has made
+    EmptyMachine(Tile),
+    /// move a backpack place into the chest on this tile
+    ChestPut { tile: Tile, slot: usize },
+    /// take a chest's place into the backpack
+    ChestTake { tile: Tile, index: usize },
+    /// a fish bit here; `good`: pulled at the right moment
+    Catch { water: machines::Water, good: bool },
     /// new wallpaper (wall) or floor, of this style
     Decorate { wall: bool, style: u8 },
     Cook(Item),
@@ -421,6 +443,13 @@ pub enum Ev {
     /// a cell inside changed: now this stands there (None: nothing)
     Furnished(home::Cell, Option<Item>),
     HomeUpgraded(u8),
+    GreenhouseBuilt,
+    Enlarged(animals::House),
+    /// a machine was given something to work on
+    Loaded(Tile, Item),
+    /// a chest's content changed
+    Stored(Tile),
+    Caught(Item),
     Decorated,
 }
 
@@ -523,8 +552,20 @@ impl Game {
             ev.push(Ev::Got(Stack { count: got, ..st }));
         }
         if left > 0 {
-            ev.push(Ev::Dropped(Stack { count: left, ..st }));
+            // (nothing is lost: what does not fit waits in the box by the door)
+            let rest = Stack { count: left, ..st };
+            let found = self.farm.chests.entry(machines::FOUND).or_default();
+            match found.iter_mut().flatten().find(|s| s.item == st.item && s.q == st.q) {
+                Some(s) => s.count += left,
+                None => found.push(Some(rest)),
+            }
+            ev.push(Ev::Dropped(rest));
         }
+    }
+
+    /// Is something waiting in the lost-and-found box?
+    pub fn found_waiting(&self) -> bool {
+        self.farm.chests.get(&machines::FOUND).is_some_and(|c| c.iter().any(|s| s.is_some()))
     }
 
     fn xp(&mut self, s: Skill, n: u32, ev: &mut Vec<Ev>) {
@@ -675,6 +716,21 @@ impl Game {
             }
             Cmd::Harvest(t) => self.harvest(t, &mut ev)?,
             Cmd::UseOn(t) => self.use_on(t, &mut ev)?,
+            Cmd::UseRow(t, d) => {
+                self.use_on(t, &mut ev)?;
+                let item = self.in_hand().map(|s| s.item);
+                if matches!(item, Some(Item::Hoe | Item::WateringCan)) {
+                    let reach = self.tools.of(item.expect("tool")) as i32;
+                    for i in 1..=reach {
+                        let next = (t.0 + d.0 * i, t.1 + d.1 * i);
+                        let mut more = Vec::new();
+                        if self.use_on(next, &mut more).is_err() {
+                            break;
+                        }
+                        ev.extend(more.into_iter().filter(|e| !matches!(e, Ev::Swing(_))));
+                    }
+                }
+            }
             Cmd::Buy { shop, item, count } => self.buy(shop, item, count, &mut ev)?,
             Cmd::Sell { shop, slot, count } => self.sell(shop, slot, count, &mut ev)?,
             Cmd::Accept(id) => self.accept(id)?,
@@ -708,6 +764,13 @@ impl Game {
             Cmd::TakeFurniture(c) => self.take_furniture(c, &mut ev)?,
             Cmd::TurnFurniture(c) => self.turn_furniture(c, &mut ev)?,
             Cmd::UpgradeHome => self.upgrade_home(&mut ev)?,
+            Cmd::BuildGreenhouse => self.build_greenhouse(&mut ev)?,
+            Cmd::Enlarge(h) => self.enlarge(h, &mut ev)?,
+            Cmd::LoadMachine(t) => self.load_machine(t, &mut ev)?,
+            Cmd::EmptyMachine(t) => self.empty_machine(t, &mut ev)?,
+            Cmd::ChestPut { tile, slot } => self.chest_put(tile, slot, &mut ev)?,
+            Cmd::ChestTake { tile, index } => self.chest_take(tile, index, &mut ev)?,
+            Cmd::Catch { water, good } => self.catch(water, good, &mut ev)?,
             Cmd::Decorate { wall, style } => self.decorate(wall, style, &mut ev)?,
             Cmd::Cook(it) => self.cook(it, &mut ev)?,
             Cmd::Gather { spot, habitat, node } => {
@@ -772,6 +835,8 @@ impl Game {
             }
         } else {
             soil.crop = None;
+            // (the fertilizer is spent with the harvest)
+            soil.fert = false;
         }
         let xp = (d.harvest.def().sell as f32).sqrt() as u32 + 2;
         self.xp(Skill::Farming, xp, ev);
@@ -789,7 +854,17 @@ impl Game {
                 if self.farm.objs.contains_key(&t) {
                     return no("Da liegt etwas im Weg.");
                 }
-                if self.farm.soil.contains_key(&t) {
+                if let Some(s) = self.farm.soil.get(&t) {
+                    // (the hoe turns a withered plant under)
+                    if s.crop.is_some_and(|c| c.dead) {
+                        self.tire(self.tool_cost(Item::Hoe, Skill::Farming))?;
+                        if let Some(s) = self.farm.soil.get_mut(&t) {
+                            s.crop = None;
+                        }
+                        ev.push(Ev::Swing(Item::Hoe));
+                        ev.push(Ev::Tilled(t));
+                        return Ok(());
+                    }
                     return no("Das ist schon Ackerboden.");
                 }
                 if !self.farm.tillable(t) {
@@ -826,7 +901,7 @@ impl Game {
                 if soil.crop.is_some() {
                     return no("Hier wächst schon etwas.");
                 }
-                if !c.grows_in(season) {
+                if !c.grows_in(season) && !farm::in_greenhouse(t) {
                     return no(format!("{} wächst nicht im {}.", c.def().name, season.name()));
                 }
                 soil.crop = Some(farm::Crop::new(c));
@@ -876,6 +951,14 @@ impl Game {
                 self.tire(self.tool_cost(tool, Skill::Foraging) * 0.5)?;
             }
             ev.push(Ev::Swing(tool));
+            // (sickle, pick and hoe clear away a withered plant)
+            if matches!(tool, Item::Scythe | Item::Pickaxe) && self.farm.soil.get(&t).and_then(|s| s.crop).is_some_and(|c| c.dead) {
+                if let Some(s) = self.farm.soil.get_mut(&t) {
+                    s.crop = None;
+                }
+                ev.push(Ev::Hit { tile: t, broken: true });
+                return Ok(());
+            }
             // (a pick on bare soil breaks it back to grass)
             if tool == Item::Pickaxe && self.farm.soil.get(&t).is_some_and(|s| s.crop.is_none()) {
                 self.farm.soil.remove(&t);
@@ -883,6 +966,14 @@ impl Game {
             }
             return Ok(());
         };
+        if let Obj::Placed(i) = obj {
+            if self.farm.work.contains_key(&t) && tool == Item::Pickaxe {
+                return no(format!("{} arbeitet noch. Erst leeren.", i.name()));
+            }
+            if self.farm.chests.get(&t).is_some_and(|c| c.iter().any(|s| s.is_some())) && tool == Item::Pickaxe {
+                return no("Erst die Truhe ausräumen.");
+            }
+        }
         let needs = obj.needs();
         if needs != Some(tool) && !(tool == Item::Sword && obj == Obj::Weed) {
             return match needs {
@@ -1020,6 +1111,7 @@ impl Game {
             self.weather_tomorrow = Weather::Sun;
         }
         self.farm.night(self.day, season, self.weather, self.seed);
+        self.bees_night();
         self.clock = DAY_START;
         let rest = if fainted {
             0.5
@@ -1031,7 +1123,6 @@ impl Game {
         // (a night in bed fills the energy up; a short one or fainting only partly)
         self.energy = self.max_energy * rest;
         self.health = self.max_health;
-        self.water = self.water.max(0);
         self.report_pending = true;
         // the village's new day
         if self.day % 7 == 0 {
@@ -1209,5 +1300,62 @@ mod tests {
         assert!(inv.take(Item::Stone, 120));
         assert!(!inv.take(Item::Stone, 31));
         assert_eq!(inv.count(Item::Stone), 30);
+    }
+}
+
+#[cfg(test)]
+mod v1_fixes {
+    use super::*;
+    use crate::game::items::Stack;
+
+    fn on_farm_tile(g: &Game) -> Tile {
+        // a free, tillable tile with free tiles east of it
+        (0..60).flat_map(|x| (0..60).map(move |y| (x, y))).find(|&(x, y)| (0..4).all(|i| {
+            let t = (x + i, y);
+            g.farm.tillable(t) && !g.farm.objs.contains_key(&t) && !g.farm.soil.contains_key(&t)
+        })).expect("free row")
+    }
+
+    #[test]
+    fn a_better_hoe_tills_a_row() {
+        let mut g = Game::new(3, "A", "B", 0);
+        let t = on_farm_tile(&g);
+        g.selected = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == Item::Hoe)).unwrap();
+        *g.tools.of_mut(Item::Hoe).unwrap() = 2;
+        g.apply(Cmd::UseRow(t, (1, 0))).unwrap();
+        for i in 0..3 {
+            assert!(g.farm.soil.contains_key(&(t.0 + i, t.1)), "tile {i} tilled");
+        }
+        assert!(!g.farm.soil.contains_key(&(t.0 + 3, t.1)), "only as far as the level");
+    }
+
+    #[test]
+    fn withered_plants_can_be_cleared() {
+        let mut g = Game::new(3, "A", "B", 0);
+        let t = on_farm_tile(&g);
+        let mut c = crate::game::farm::Crop::new(crate::game::crops::CropId::Turnip);
+        c.dead = true;
+        g.farm.soil.insert(t, crate::game::farm::Soil { watered: false, crop: Some(c), fert: true });
+        g.selected = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == Item::Scythe)).unwrap();
+        g.apply(Cmd::UseOn(t)).unwrap();
+        assert!(g.farm.soil[&t].crop.is_none());
+    }
+
+    #[test]
+    fn nothing_is_lost_when_the_backpack_is_full() {
+        let mut g = Game::new(3, "A", "B", 0);
+        for s in g.inv.slots.iter_mut().filter(|s| s.is_none()) {
+            *s = Some(Stack::new(Item::Stone, Item::Stone.stack()));
+        }
+        let mut ev = Vec::new();
+        g.give(Stack::new(Item::Wood, 7), &mut ev);
+        assert!(g.found_waiting());
+        g.apply(Cmd::Select(0)).unwrap();
+        // make room and take it out of the lost-and-found box
+        g.inv.slots[29] = None;
+        g.apply(Cmd::ChestTake { tile: machines::FOUND, index: 0 }).unwrap();
+        assert!(g.inv.has(Item::Wood, 7));
+        assert!(!g.found_waiting());
+        assert!(g.apply(Cmd::ChestPut { tile: machines::FOUND, slot: 0 }).is_err());
     }
 }

@@ -6,7 +6,7 @@ use super::items::Item;
 use super::tuning;
 use super::Weather;
 use crate::util::{hash2, value_noise, Rng};
-use crate::world::layout::{tile_center, BARN_HALF, BARN_POS, COOP_HALF, COOP_POS, FARM_H, FARM_POND, FARM_W, HOUSE_DOOR, HOUSE_POS, SHIP_BIN, TILE};
+use crate::world::layout::{tile_center, BARN_HALF, BARN_POS, COOP_HALF, COOP_POS, GREENHOUSE_HALF, GREENHOUSE_POS, FARM_H, FARM_POND, FARM_W, HOUSE_DOOR, HOUSE_POS, SHIP_BIN, TILE};
 use bevy::math::{IVec2, Vec2};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -133,6 +133,27 @@ pub struct Farm {
     pub soil: BTreeMap<Tile, Soil>,
     #[serde(with = "pairs")]
     pub objs: BTreeMap<Tile, Obj>,
+    /// the greenhouse has been built
+    #[serde(default)]
+    pub greenhouse: bool,
+    /// machines at work
+    #[serde(default, with = "pairs")]
+    pub work: BTreeMap<Tile, super::machines::Work>,
+    /// what lies in the chests
+    #[serde(default, with = "pairs")]
+    pub chests: BTreeMap<Tile, Vec<Option<super::items::Stack>>>,
+}
+
+/// The greenhouse's plot, walls included.
+fn on_greenhouse_plot(p: Vec2) -> bool {
+    let d = (p - GREENHOUSE_POS).abs();
+    d.x < GREENHOUSE_HALF.x + 0.6 && d.y < GREENHOUSE_HALF.y + 0.6
+}
+
+/// Inside the greenhouse's walls (where one can till).
+pub fn in_greenhouse(t: Tile) -> bool {
+    let d = (world_of(t) - GREENHOUSE_POS).abs();
+    d.x < GREENHOUSE_HALF.x - 0.7 && d.y < GREENHOUSE_HALF.y - 0.7
 }
 
 /// Tiles where nothing may be tilled or set down: the pond, the house and its yard, the shipping bin, the fence.
@@ -148,6 +169,7 @@ pub fn reserved(t: Tile) -> bool {
         || (p.distance(HOUSE_DOOR) < 2.4)
         || (p - COOP_POS).abs().max_element() < COOP_HALF + 0.6
         || (p - BARN_POS).abs().max_element() < BARN_HALF + 0.6
+        || on_greenhouse_plot(p)
 }
 
 impl Farm {
@@ -204,7 +226,7 @@ impl Farm {
     }
 
     pub fn tillable(&self, t: Tile) -> bool {
-        !reserved(t)
+        !reserved(t) || (self.greenhouse && in_greenhouse(t))
     }
 
     /// Whether the player can stand on this tile.
@@ -218,7 +240,7 @@ impl Farm {
         let mut gone = Vec::new();
         for (t, soil) in self.soil.iter_mut() {
             if let Some(c) = soil.crop.as_mut() {
-                if !c.dead && !c.id.grows_in(season) {
+                if !c.dead && !c.id.grows_in(season) && !in_greenhouse(*t) {
                     c.dead = true;
                 } else if !c.dead && soil.watered {
                     if c.grown() {
@@ -234,7 +256,7 @@ impl Farm {
             } else if !soil.watered && !soil.fert && r.chance(0.12) {
                 gone.push(*t);
             }
-            soil.watered = weather.wets();
+            soil.watered = weather.wets() && !in_greenhouse(*t);
         }
         for t in gone {
             self.soil.remove(&t);

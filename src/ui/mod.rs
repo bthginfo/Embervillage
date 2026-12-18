@@ -62,6 +62,8 @@ pub enum OpenPanel {
     Lift,
     /// cooking in the kitchen
     Cook,
+    /// a chest on the farm
+    Chest(crate::game::farm::Tile),
 }
 
 /// The whole screen going dark and light again.

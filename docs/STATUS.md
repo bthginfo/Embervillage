@@ -18,17 +18,27 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
   - 28 Talente (je Fähigkeit zwei Wahlen auf Stufe 5 und 10), Wahl im Menü „Fähigkeiten“.
   - Schmied Bruno: Erz zu Barren schmelzen, Werkzeuge in 4 Stufen verbessern.
   - Martas Tierhof: Hühnerstall und Stall bauen, Hühner, Kühe, Schafe kaufen; sie laufen auf dem Hof, wollen gestreichelt und gefüttert werden (Heu oder Weide), geben Eier, Milch, Wolle, bekommen Nachwuchs.
-- **v1.0 (in Arbeit, Spiellogik getestet, Ansicht noch im Bot zu prüfen)**: Haus betreten (A an der Tür), Bett zum Schlafen, Möbel aufstellen (X), drehen (Y), aufheben (A). Bei Greta: Haus ausbauen (2 Stufen, die erste mit Küche), Tapeten und Böden. Kochen in der Küche (11 Rezepte). Man wacht morgens im Bett auf.
+- **v1.0** Haus, Hofausbau, Geräte, Angeln, Karte (im Bot geprüft: Haus innen, Möbel, Ausbau, Küche, Gewächshaus; Truhe, Einmachglas, Angeln, Karte)
+  - Haus betreten (A an der Tür), Bett zum Schlafen (man wacht morgens daneben auf), Möbel aufstellen (X), drehen (Y), aufheben (A); ein zweites Bett lässt das erste bewegen.
+  - Bei Greta: Haus ausbauen (2 Stufen, die erste mit Küche), Tapeten, Böden, Gewächshaus (alles wächst das ganze Jahr), Möbel zu kaufen (wechselt mit der Jahreszeit).
+  - Bei Marta: Ställe vergrößern (doppelt so viele Tiere).
+  - Kochen in der Küche (11 Rezepte, Gerichte bringen mehr als ihre Zutaten).
+  - Truhen (30 Plätze), Einmachglas, Käsepresse, Webstuhl, Mühle, Schmelzofen, Bienenhaus arbeiten; fertige Geräte zeigen ein leuchtendes Zeichen.
+  - Angeln: Angel von Kuno, am Wasser X, beim Zupfen A. Teich, See, Meer mit eigenen Fischen je Jahreszeit und Tageszeit.
+  - Karte (M oder Menü → „Karte“) mit Orten, eigenem Standort und Leuten, die etwas für dich haben. Aktuelles Ziel oben rechts.
+  - Geschichte in 15 Schritten (neu: Angeln, Mine, Tiere, Kochen, Gewächshaus).
+  - Fundkiste an der Haustür: was nicht in den Rucksack passt, geht nicht mehr verloren.
+  - Nach der Testrunde: verwelkte Pflanzen lassen sich wegräumen, Laden in der Mine führt nicht mehr zum Feststecken, bessere Hacke/Gießkanne arbeiten eine Reihe, Angeln und Einmachglas ausgewogen, Texte neutral zur Spielfigur, Speichern wenn Android die App in den Hintergrund schickt.
 
 ## Offen / bekannt
 
-- Tags `v*` lassen sich aus dieser Umgebung nicht pushen (nur der Arbeitszweig). APKs: Tag selbst setzen oder den Workflow „Android APK“ von Hand starten.
-- Truhe lagert noch nichts; Einmachglas, Käsepresse, Webstuhl, Bienenhaus, Mühle stehen nur da (geplant für v1.5).
-- Vogelscheuche ohne Wirkung (es gibt noch keine Krähen).
-- Angeln fehlt (v1.5).
+- Tags `v*` lassen sich aus dieser Umgebung nicht pushen (nur der Arbeitszweig). APKs: Workflow „Android APK“ von Hand starten (Artefakte), oder Tag selbst setzen.
 - Startbildschirm-Symbole sind noch die von Emberwake.
+- Herzen über 3 bewirken noch nichts (Herzensereignisse und Feste: v2).
+- Kampf liegt noch in der Darstellung (`below.rs`), nicht im Spielmodul.
+- Für einen Store fehlen: englische Texte, eigener Signierschlüssel als Secret, Datenschutzangaben.
 
 ## Tests
 
-- `cargo test`: 63 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen; Symbole, Welt, Bewohner).
-- Bot `farm` (v0.1) und `village` (v0.2) mit Screenshots geprüft. Bots `mine` und `home` laufen.
+- `cargo test`: 75 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern).
+- Bots `farm`, `village`, `mine`, `home`, `work` mit Screenshots geprüft.

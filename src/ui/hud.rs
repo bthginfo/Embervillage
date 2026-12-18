@@ -25,6 +25,9 @@ struct DateText;
 struct WeatherText;
 #[derive(Component)]
 struct MoneyText;
+/// the story step being worked on, under the money
+#[derive(Component)]
+struct GoalText;
 #[derive(Component)]
 struct EnergyFill;
 #[derive(Component)]
@@ -128,6 +131,7 @@ fn spawn_hud(mut commands: Commands, ga: Res<GameAssets>) {
             .with_children(|m| {
                 m.spawn((text(&ga, "", FontKind::Bold, 19.0, HONEY_HI), MoneyText));
             });
+            p.spawn((text(&ga, "", FontKind::Ui, 14.0, CREAM_DIM), Node { max_width: px(260), margin: UiRect::top(px(2)), ..default() }, GoalText));
         });
         // ---- the name of the place, top middle
         root.spawn((Node { position_type: PositionType::Absolute, top: px(16), width: percent(100), justify_content: JustifyContent::Center, ..default() }, Pickable::IGNORE))
@@ -341,6 +345,7 @@ fn update_hud(
         Query<(&mut Text, &SlotCount)>,
         Query<&mut Text, With<HandName>>,
         Query<(&mut Text, &mut TextColor), With<EnergyLabel>>,
+        Query<&mut Text, With<GoalText>>,
     )>,
 ) {
     if !game.is_changed() {
@@ -374,6 +379,15 @@ fn update_hud(
             if s.item.is_tool() && lvl > 0 { format!("{} ({})", s.item.name(), crate::game::tool_level_name(lvl)) } else { s.item.name().to_string() }
         });
         set(&mut t, s.unwrap_or_default());
+    }
+    let goal = match (crate::game::quests::STORY.get(game.quests.story), game.story_progress()) {
+        (Some(s), _) if game.quests.story_ready => format!("{} – zu {} gehen", s.title, s.giver.name()),
+        (Some(s), Some((a, b))) if b > 1 => format!("{} ({}/{})", s.title, a.min(b), b),
+        (Some(s), _) => s.title.to_string(),
+        _ => String::new(),
+    };
+    for mut t in &mut texts.p7() {
+        set(&mut t, goal.clone());
     }
     let k = (game.energy / game.max_energy.max(1.0)).clamp(0.0, 1.0);
     let col = if k < 0.15 { RED } else if k < 0.35 { HONEY } else { ENERGY };

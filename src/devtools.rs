@@ -134,7 +134,7 @@ fn select_sword(g: &mut Game) {
 fn setup_home(g: &mut Game) {
     use crate::game::items::{Item, Stack};
     g.money = 60_000;
-    for (it, n) in [(Item::Wood, 400), (Item::Stone, 200), (Item::Chair, 1), (Item::Egg, 2), (Item::Milk, 2), (Item::Potato, 1)] {
+    for (it, n) in [(Item::Wood, 700), (Item::Stone, 300), (Item::CopperBar, 10), (Item::Chair, 1), (Item::Egg, 2), (Item::Milk, 2), (Item::Potato, 1)] {
         let _ = g.inv.add(Stack::new(it, n));
     }
     if let Some(i) = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == Item::Chair)) {
@@ -147,6 +147,43 @@ fn furnish(g: &mut Game) {
     use crate::game::items::Item;
     for (c, it, r) in [((1, 2), Item::Table, 0), ((2, 2), Item::Stool, 0), ((2, 0), Item::Shelf, 0), ((3, 0), Item::Candles, 0), ((4, 0), Item::BannerBlue, 0), ((5, 0), Item::PottedPlant, 0), ((5, 3), Item::Barrel, 0), ((0, 3), Item::Trunk, 1)] {
         g.home.furniture.entry(c).or_insert((it, r));
+    }
+}
+
+/// Tiles a little east of the house door, where the "work" scenario sets down a chest and a jar.
+fn work_tiles() -> ((i32, i32), (i32, i32)) {
+    let t = crate::world::layout::tile_at(crate::world::layout::HOUSE_DOOR + Vec2::new(6.0, 4.0)).expect("farm tile");
+    ((t.x, t.y), (t.x + 2, t.y))
+}
+
+fn setup_work(g: &mut Game) {
+    use crate::game::farm::Obj;
+    use crate::game::items::{Item, Stack};
+    let (chest, jar) = work_tiles();
+    for t in [chest, jar] {
+        g.farm.soil.remove(&t);
+    }
+    g.farm.objs.insert(chest, Obj::Placed(Item::Chest));
+    g.farm.objs.insert(jar, Obj::Placed(Item::PreservesJar));
+    g.farm.chests.insert(chest, vec![Some(Stack::new(Item::Stone, 30)), Some(Stack::new(Item::Wood, 12)), Some(Stack::new(Item::Turnip, 5))]);
+    for (it, n) in [(Item::Strawberry, 3), (Item::FishingRod, 1)] {
+        let _ = g.inv.add(Stack::new(it, n));
+    }
+    if let Some(i) = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == Item::Strawberry)) {
+        g.selected = i;
+    }
+}
+
+fn finish_work(g: &mut Game) {
+    for w in g.farm.work.values_mut() {
+        w.ready = 0;
+    }
+}
+
+fn select_rod(g: &mut Game) {
+    use crate::game::items::Item;
+    if let Some(i) = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == Item::FishingRod)) {
+        g.selected = i;
     }
 }
 
@@ -269,6 +306,46 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.3, Panel(OpenPanel::None, PlayState::World)),
                 (0.5, Cmd(C::LeaveHouse)),
                 (3.0, Shot("h09_out")),
+                (0.3, Cmd(C::BuildGreenhouse)),
+                (0.5, Teleport(crate::world::layout::GREENHOUSE_POS + Vec2::new(3.0, 16.0), 0.2)),
+                (4.0, Shot("h10_greenhouse")),
+                (0.3, Teleport(crate::world::layout::GREENHOUSE_POS + Vec2::new(0.0, 1.0), 0.0)),
+                (3.0, Shot("h11_in_greenhouse")),
+                (0.5, Log),
+                (0.5, Quit),
+            ]
+        }
+        "work" => {
+            use crate::world::layout::{tile_center, FARM_POND};
+            let (chest, jar) = work_tiles();
+            let c = tile_center(IVec2::new(chest.0, chest.1));
+            let j = tile_center(IVec2::new(jar.0, jar.1));
+            vec![
+                (2.0, Clock(9 * 60)),
+                (0.3, Edit(setup_work)),
+                (0.3, Teleport(j + Vec2::new(0.0, 1.3), 0.0)),
+                (3.0, Shot("w01_jar")),
+                (0.3, Press(Btn::A)),
+                (1.5, Shot("w02_loaded")),
+                (0.3, Edit(finish_work)),
+                (2.0, Shot("w03_ready")),
+                (0.3, Teleport(c + Vec2::new(0.0, 1.3), 0.0)),
+                (2.0, Shot("w04_chest")),
+                (0.3, Press(Btn::A)),
+                (1.5, Shot("w05_chest_panel")),
+                (0.3, Press(Btn::A)),
+                (1.0, Shot("w06_took")),
+                (0.3, Panel(OpenPanel::None, PlayState::World)),
+                (0.3, Edit(select_rod)),
+                (0.3, Teleport(FARM_POND.0 + Vec2::new(0.0, FARM_POND.1 + 2.0), 0.0)),
+                (3.0, Shot("w07_pond")),
+                (0.3, Press(Btn::X)),
+                (1.0, Shot("w08_cast")),
+                (7.0, Shot("w09_bite")),
+                (0.1, Press(Btn::A)),
+                (1.5, Shot("w10_catch")),
+                (0.3, Press(Btn::Select)),
+                (1.5, Shot("w11_map")),
                 (0.5, Log),
                 (0.5, Quit),
             ]
@@ -331,6 +408,8 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.5, Panel(OpenPanel::Menu, PlayState::Menu)),
                 (0.8, Press(Btn::RB)),
                 (0.4, Press(Btn::RB)),
+                (0.4, Press(Btn::RB)),
+                (1.2, Shot("m14b_map")),
                 (0.4, Press(Btn::RB)),
                 (1.2, Shot("m15_talent")),
                 (0.3, Press(Btn::A)),
@@ -509,8 +588,12 @@ fn drive(
                     }
                 }
                 Do::Teleport(pos, yaw) => {
-                    if let (Ok((mut tf, _)), Some(t)) = (player.single_mut(), terrain.as_ref()) {
+                    if let (Ok((mut tf, mut mv)), Some(t)) = (player.single_mut(), terrain.as_ref()) {
                         tf.translation = Vec3::new(pos.x, ground_height(t, pos.x, pos.y), pos.y);
+                        // (the hero faces where the camera looks: yaw 0 is north)
+                        let face = Vec2::new(-yaw.sin(), -yaw.cos());
+                        tf.rotation = Quat::from_rotation_y(face.x.atan2(face.y));
+                        mv.facing = face;
                     }
                     if let Ok(mut cm) = cam.single_mut() {
                         cm.yaw = *yaw;

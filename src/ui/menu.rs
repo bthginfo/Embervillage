@@ -30,10 +30,94 @@ pub struct MenuState {
     pub dirty: bool,
 }
 
-const TABS: [&str; 5] = ["Rucksack", "Handwerk", "Aufgaben", "Fähigkeiten", "Spiel"];
+const TABS: [&str; 6] = ["Rucksack", "Handwerk", "Aufgaben", "Karte", "Fähigkeiten", "Spiel"];
 const T_CRAFT: usize = 1;
-const T_SKILLS: usize = 3;
-const T_SYS: usize = 4;
+const T_MAP: usize = 3;
+const T_SKILLS: usize = 4;
+const T_SYS: usize = 5;
+/// The map's size on screen.
+const MAP_SIZE: f32 = 500.0;
+
+/// M (or the pad's select button) opens the menu on the map.
+fn open_map(mut controls: ResMut<Controls>, mut ms: ResMut<MenuState>, mut open: ResMut<OpenPanel>, mut next: ResMut<NextState<PlayState>>) {
+    if controls.take(Btn::Select) {
+        ms.tab = T_MAP;
+        *open = OpenPanel::Menu;
+        next.set(PlayState::Menu);
+    }
+}
+
+/// Where a point of the island lies on the map (in pixels from its top left).
+fn on_map(p: Vec2) -> Vec2 {
+    let h = crate::world::layout::WORLD_HALF;
+    (p + Vec2::splat(h)) / (2.0 * h) * MAP_SIZE
+}
+
+#[allow(clippy::too_many_arguments)]
+fn map_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, map: Option<&crate::world::MapImage>, player: Option<Vec2>, out: Option<&crate::npcview::Outskirts>, device: crate::input::Device) {
+    use crate::game::village::Npc;
+    p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(16), ..default() }).with_children(|r| {
+        r.spawn((
+            Node { width: px(MAP_SIZE), height: px(MAP_SIZE), border_radius: BorderRadius::all(px(12)), overflow: Overflow::clip(), ..default() },
+            BackgroundColor(Color::srgb(0.18, 0.32, 0.42)),
+        ))
+        .with_children(|m| {
+            if let Some(map) = map {
+                m.spawn((ImageNode::new(map.0.clone()), Node { position_type: PositionType::Absolute, width: px(MAP_SIZE), height: px(MAP_SIZE), ..default() }));
+            }
+            let mark = |m: &mut ChildSpawnerCommands, at: Vec2, size: f32, color: Color| {
+                let q = on_map(at);
+                m.spawn((
+                    Node { position_type: PositionType::Absolute, left: px(q.x - size * 0.5), top: px(q.y - size * 0.5), width: px(size), height: px(size), border: UiRect::all(px(2)), border_radius: BorderRadius::all(px(size)), ..default() },
+                    BackgroundColor(color),
+                    BorderColor::all(Color::srgb(0.1, 0.07, 0.04)),
+                ));
+            };
+            let label = |m: &mut ChildSpawnerCommands, at: Vec2, s: &str, size: f32, color: Color| {
+                let q = on_map(at);
+                m.spawn((text(ga, s, FontKind::Bold, size, color), Node { position_type: PositionType::Absolute, left: px(q.x + 7.0), top: px(q.y - size * 0.7), ..default() }, TextShadow { offset: Vec2::new(1.5, 1.5), color: Color::srgba(0.1, 0.06, 0.02, 0.9) }));
+            };
+            for l in crate::world::layout::LANDMARKS {
+                mark(m, l.pos, 9.0, HONEY);
+                label(m, l.pos, l.name, 13.0, CREAM);
+            }
+            // the people one has business with
+            let hour = game.hour();
+            let wd = game.weekday_n();
+            let wet = game.weather.wets();
+            let story = game.quests.story_ready.then(|| crate::game::quests::STORY.get(game.quests.story).map(|s| s.giver)).flatten();
+            if let Some(out) = out {
+                for n in Npc::ALL {
+                    let wants = story == Some(n) || game.quests.board.iter().any(|q| q.accepted && q.giver == n && game.inv.count(q.item) >= q.count);
+                    let met = game.bonds.get(&n).is_some_and(|b| b.met);
+                    if !wants && met {
+                        continue;
+                    }
+                    let at = crate::npcview::spot_pos(n, n.spot(hour, wd, wet), out);
+                    mark(m, at, 8.0, if wants { HONEY_HI } else { CREAM_DIM });
+                    if wants {
+                        label(m, at, &format!("{} !", n.name()), 13.0, HONEY_HI);
+                    }
+                }
+            }
+            if let Some(pp) = player.filter(|p| p.x < crate::world::layout::UNDER_X - 400.0) {
+                mark(m, pp, 14.0, Color::srgb(0.9, 0.25, 0.2));
+            }
+        });
+        r.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(6), width: px(240), ..default() }).with_children(|c| {
+            c.spawn(text(ga, "Insel Glimmbach", FontKind::Title, 22.0, HONEY_HI));
+            c.spawn(text(ga, "Roter Punkt: du.", FontKind::Ui, 15.0, CREAM));
+            c.spawn(text(ga, "Gelbe Namen mit „!“: dort wartet jemand auf dich.", FontKind::Ui, 15.0, CREAM));
+            c.spawn(text(ga, "Graue Punkte: Leute, die du noch nicht kennst.", FontKind::Ui, 15.0, CREAM));
+            if game.mine.floor > 0 {
+                c.spawn(text(ga, format!("Du bist in der Mine, Ebene {}.", game.mine.floor), FontKind::Bold, 15.0, HONEY_HI));
+            } else if game.inside {
+                c.spawn(text(ga, "Du bist in deinem Haus.", FontKind::Bold, 15.0, HONEY_HI));
+            }
+        });
+    });
+    hint_row(p, ga, device, &[(Btn::B, "Schließen")]);
+}
 
 #[derive(Component)]
 struct MenuRoot;
@@ -203,7 +287,7 @@ fn menu_input(
         *open = OpenPanel::None;
         next.set(PlayState::World);
     };
-    if controls.back() || controls.take(Btn::Start) {
+    if controls.back() || controls.take(Btn::Start) || controls.take(Btn::Select) {
         close(&mut open, &mut next_play);
         return;
     }
@@ -312,6 +396,7 @@ fn draw_menu(
     mut icons: ResMut<Icons>,
     mut images: ResMut<Assets<Image>>,
     old: Query<Entity, With<MenuRoot>>,
+    (map, player, out): (Option<Res<crate::world::MapImage>>, Query<&Transform, With<crate::player::Player>>, Option<Res<crate::npcview::Outskirts>>),
 ) {
     let want = *open == OpenPanel::Menu;
     if !want {
@@ -382,6 +467,7 @@ fn draw_menu(
                     }
                     T_CRAFT => craft_tab(p, &ga, &mut icons, &mut images, &game, ms.craft, device),
                     2 => journal_tab(p, &ga, &game, device),
+                    T_MAP => map_tab(p, &ga, &game, map.as_deref(), player.single().ok().map(|t| Vec2::new(t.translation.x, t.translation.z)), out.as_deref(), device),
                     T_SKILLS => {
                         p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(6), width: px(720), ..default() }).with_children(|c| {
                             for s in Skill::ALL {
@@ -493,7 +579,7 @@ fn craft_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons, i
             c.spawn(text(ga, title, FontKind::Bold, 19.0, INK));
             c.spawn(text(ga, rc.out.def().desc, FontKind::Body, 14.0, INK));
             c.spawn(text(ga, "Du brauchst:", FontKind::Bold, 15.0, Color::srgb(0.45, 0.32, 0.2)));
-            for (it, n) in rc.needs {
+            for (it, n) in &rc.needs_for(game) {
                 let have = game.inv.count(*it);
                 c.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(6), align_items: AlignItems::Center, ..default() }).with_children(|l| {
                     l.spawn((ImageNode::new(icons.get(images, *it)), Node { width: px(24), height: px(24), ..default() }));
@@ -529,7 +615,7 @@ fn journal_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, devic
         for r in mine {
             let have = game.inv.count(r.item);
             let left = r.until.saturating_sub(game.day) + 1;
-            c.spawn(text(ga, format!("{} · {}/{} · Lohn {} · noch {} Tage", r.text(), have.min(r.count), r.count, super::money(r.reward), left), FontKind::Ui, 16.0, if have >= r.count { LEAF } else { CREAM }));
+            c.spawn(text(ga, format!("{} · {}/{} · Lohn {} · noch {}", r.text(), have.min(r.count), r.count, super::money(r.reward), if left == 1 { "1 Tag".to_string() } else { format!("{left} Tage") }), FontKind::Ui, 16.0, if have >= r.count { LEAF } else { CREAM }));
         }
         c.spawn(text(ga, format!("Erfüllte Bitten: {}", game.quests.requests_done), FontKind::Ui, 14.0, CREAM_DIM));
     });
@@ -542,6 +628,7 @@ impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MenuState>()
             .add_systems(OnEnter(PlayState::Menu), open_menu)
+            .add_systems(Update, open_map.run_if(in_state(PlayState::World)).run_if(in_state(AppState::Playing)).before(crate::player::PlayerSet))
             .add_systems(Update, (menu_input.run_if(in_state(PlayState::Menu)), draw_menu).chain().run_if(in_state(AppState::Playing)));
     }
 }

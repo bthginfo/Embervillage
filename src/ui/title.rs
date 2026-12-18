@@ -440,7 +440,7 @@ const TIPS: &[&str] = &[
     "Wer um 2 Uhr nachts noch draußen ist, fällt um und verliert etwas Geld.",
     "Essen gibt Energie zurück. Beeren und Pilze findest du überall auf der Insel.",
     "Mit der Hacke lockerst du den Boden, dann säen, dann gießen.",
-    "Die Sense räumt Unkraut schnell weg – ganz ohne Energie.",
+    "Die Sichel räumt Unkraut schnell weg – ganz ohne Energie.",
 ];
 
 fn enter_loading(mut commands: Commands, ga: Res<GameAssets>, mut timer: ResMut<LoadingTimer>) {

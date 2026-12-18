@@ -2,6 +2,17 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v1.0 – Zuhause, Hofausbau, Angeln
+
+1. A an der Haustür: Du gehst hinein. Mit einem Möbelstück in der Hand (Werkbank oder Greta) X = aufstellen, Y = drehen, A = wieder aufheben. A am Bett = schlafen.
+2. Bei Greta (Schreinerei, Reiter „Haus & Hof“): Haus ausbauen (10.000 T, 300 Holz, 100 Stein) – danach gibt es eine Küche. Tapeten, Böden, Gewächshaus (20.000 T, 300 Holz, 100 Stein, 10 Kupferbarren). Unter „Kaufen“ gibt es Möbel, die mit der Jahreszeit wechseln.
+3. In der Küche A: kochen. Gerichte geben viel Energie und bringen mehr als ihre Zutaten.
+4. Kuno (Steg an der Sonnenküste oder Spiegelsee) schenkt dir eine Angel. Am Wasser X, warten, bei „Jetzt!“ A drücken.
+5. Truhe (Werkbank) aufstellen, A = öffnen. Einmachglas: Obst oder Gemüse in die Hand, A – am nächsten Morgen Marmelade oder Eingelegtes. Ein goldenes Licht zeigt fertige Geräte.
+6. M (oder Menü → „Karte“): die Insel, du als roter Punkt, gelbe Namen = dort wartet jemand.
+7. Oben rechts unter dem Geld steht immer dein aktuelles Ziel.
+8. Volle Taschen? Was nicht hineinpasst, liegt in der Fundkiste links neben der Haustür.
+
 ## v0.3 – Mine, Tiere, Talente
 
 1. Von Glimmbach nach Norden Richtung Kupferberge: am Fuß der Berge steht die Mine (gelbes Gebäude). A = Förderkorb, „Ebene 1“.

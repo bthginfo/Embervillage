@@ -74,7 +74,17 @@ impl ShopId {
                 v
             }
             ShopId::Smithy => vec![Item::Coal, Item::CopperOre, Item::IronOre],
-            ShopId::Carpenter => vec![Item::Wood, Item::Stone, Item::WoodPath, Item::StonePath, Item::Fence],
+            ShopId::Carpenter => {
+                let mut v = vec![Item::Wood, Item::Stone, Item::WoodPath, Item::StonePath, Item::Fence];
+                // (the furniture changes with the season)
+                v.extend(match season {
+                    Season::Spring => [Item::Table, Item::Chair, Item::Stool, Item::Shelf, Item::PottedPlant, Item::Candles, Item::Banner, Item::Bottles],
+                    Season::Summer => [Item::LongTable, Item::Barrel, Item::Keg, Item::Crate, Item::BannerBlue, Item::FoodPlate, Item::Chair, Item::Stool],
+                    Season::Autumn => [Item::Trunk, Item::BigShelf, Item::Pumpkinlamp, Item::Candles, Item::Shelf, Item::Table, Item::Barrel, Item::Bottles],
+                    Season::Winter => [Item::BigBed, Item::Coins, Item::Trunk, Item::Keg, Item::Banner, Item::BannerBlue, Item::PottedPlant, Item::FoodPlate],
+                });
+                v
+            }
             ShopId::Tavern => vec![Item::Tea, Item::Omelet, Item::BakedPotato, Item::VeggieSoup, Item::MushroomPan],
             ShopId::Ranch => vec![Item::Hay],
         };
