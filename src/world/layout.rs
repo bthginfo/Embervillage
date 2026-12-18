@@ -148,6 +148,11 @@ pub const HOUSE_POS: Vec2 = Vec2::new(-214.0, 47.0);
 pub const HOUSE_DOOR: Vec2 = Vec2::new(-214.0, 55.5);
 /// The shipping bin beside the house: what is put in it is sold over night.
 pub const SHIP_BIN: Vec2 = Vec2::new(-205.0, 57.0);
+/// The plots for the hen house and the barn (east of the yard; kept clear for them), and how far they reach.
+pub const COOP_POS: Vec2 = Vec2::new(-190.0, 62.0);
+pub const COOP_HALF: f32 = 2.8;
+pub const BARN_POS: Vec2 = Vec2::new(-180.0, 81.0);
+pub const BARN_HALF: f32 = 4.4;
 /// Where the player wakes when they fainted or came back from below.
 pub const WAKE_POS: Vec2 = Vec2::new(-214.0, 58.0);
 

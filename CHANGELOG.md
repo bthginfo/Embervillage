@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 (2026-12-18)
+
+- Die Mine: jede Ebene wird neu erzeugt, mit Erz, Edelsteinen, Gegnern und Förderkorb alle fünf Ebenen
+- Kampf mit dem Schwert und Gesundheit
+- 28 Talente zur Wahl auf Fähigkeitsstufe 5 und 10
+- Schmied: Erz schmelzen und Werkzeuge verbessern
+- Tiere: Hühnerstall und Stall bauen, Hühner, Kühe und Schafe halten, streicheln, füttern, Nachwuchs
+- Erste Version vom Haus: hineingehen, Möbel aufstellen, kochen, ausbauen bei Greta (wird in 1.0 fertig)
+
+## 0.2.0 (2026-12-18)
+
+- Das Dorf Glimmbach mit neun Bewohnern, die einen eigenen Tagesplan haben
+- Reden und Schenken bringt Freundschaft (Herzen)
+- Läden mit Öffnungszeiten: kaufen und verkaufen
+- Eine Geschichte in zehn Schritten und täglich neue Bitten am Aushang
+- Überall auf der Insel sammeln, Holz hacken, Steine und Erz abbauen
+- Handwerk: 24 Rezepte (Truhe, Wege, Zaun, Sprinkler, Möbel …)
+
 ## 0.1.0 (2026-12-18)
 
 - Erste spielbare Version: der eigene Hof am Rand von Glimmbach auf einer großen Insel.

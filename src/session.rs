@@ -55,10 +55,57 @@ fn apply_commands(
                         }
                         Ev::LevelUp(s, l) => {
                             night.level_ups.push(format!("{} – Stufe {}", s.name(), l));
-                            toasts.write(Toast::banner(&format!("{} Stufe {}!", s.name(), l), "Du bist besser geworden."));
+                            let sub = if *l == 5 || *l == 10 { "Neues Talent: im Menü unter „Fähigkeiten“ wählen." } else { "Du bist besser geworden." };
+                            toasts.write(Toast::banner(&format!("{} Stufe {}!", s.name(), l), sub));
                         }
                         Ev::Note(s) => {
                             toasts.write(Toast::info(s));
+                        }
+                        Ev::TalentChosen(t) => {
+                            toasts.write(Toast::banner(&format!("Talent: {}", t.def().name), t.def().desc));
+                        }
+                        Ev::QuestReady(t, n) => {
+                            toasts.write(Toast::banner(&format!("„{t}“ geschafft!"), &format!("Erzähl es {}.", n.name())));
+                        }
+                        Ev::QuestDone(t, m) => {
+                            toasts.write(Toast::info(&format!("{t}: +{}", crate::ui::money(*m))));
+                        }
+                        Ev::Met(n) => {
+                            toasts.write(Toast::info(&format!("Du hast {} kennengelernt.", n.name())));
+                        }
+                        Ev::Crafted(it) => {
+                            toasts.write(Toast::info(&format!("Hergestellt: {}", it.name())));
+                        }
+                        Ev::Bought(st) => {
+                            toasts.write(Toast::info(&format!("Gekauft: {}× {}", st.count, st.item.name())));
+                        }
+                        Ev::Sold(st, m) => {
+                            toasts.write(Toast::info(&format!("Verkauft: {}× {} für {}", st.count, st.item.name(), crate::ui::money(*m))));
+                        }
+                        Ev::Built(h) => {
+                            toasts.write(Toast::banner(&format!("{} gebaut!", h.name()), "Bei Marta gibt es jetzt Tiere dafür."));
+                        }
+                        Ev::NewAnimal(id) | Ev::Born(id) => {
+                            if let Some(a) = game.ranch.animals.iter().find(|a| a.id == *id) {
+                                let t = if matches!(e, Ev::Born(_)) { format!("Nachwuchs! {} ({}) ist geboren.", a.name, a.kind.def().name) } else { format!("{} ({}) wohnt jetzt auf deinem Hof.", a.name, a.kind.def().name) };
+                                toasts.write(Toast::info(&t));
+                            }
+                        }
+                        Ev::Upgraded(it, l) => {
+                            toasts.write(Toast::banner(&crate::game::tool_full_name(*it, *l), "Bruno hat dein Werkzeug verbessert."));
+                        }
+                        Ev::HomeUpgraded(l) => {
+                            let sub = if *l == 1 { "Mehr Platz und eine Küche zum Kochen." } else { "Jetzt ist richtig Platz für Gäste." };
+                            toasts.write(Toast::banner("Dein Haus ist gewachsen!", sub));
+                        }
+                        Ev::Decorated => {
+                            toasts.write(Toast::info("Greta hat dein Haus verschönert."));
+                        }
+                        Ev::KnockedOut => {
+                            toasts.write(Toast::banner("Ohnmächtig …", "Jemand hat dich nach Hause gebracht."));
+                        }
+                        Ev::Floor(f) if *f > 0 => {
+                            toasts.write(Toast::info(&format!("Mine – Ebene {f}")));
                         }
                         Ev::Dropped(st) => {
                             toasts.write(Toast::error(&format!("Kein Platz für {}× {}", st.count, st.item.name())));
@@ -102,6 +149,10 @@ pub fn save_now(game: &Game, s: &Session, toasts: &mut MessageWriter<Toast>) {
     }
 }
 
+/// The session's systems (commands applied, clock); what reacts to the game's events runs after them.
+#[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SessionSet;
+
 pub struct SessionPlugin;
 
 impl Plugin for SessionPlugin {
@@ -110,6 +161,6 @@ impl Plugin for SessionPlugin {
             .add_message::<GameEvent>()
             .init_resource::<Session>()
             .init_resource::<Night>()
-            .add_systems(Update, (tick_clock.run_if(in_world), apply_commands, sync_daylight).chain().run_if(in_state(AppState::Playing)).after(crate::player::PlayerSet));
+            .add_systems(Update, (tick_clock.run_if(in_world), apply_commands, sync_daylight).chain().in_set(SessionSet).run_if(in_state(AppState::Playing)).after(crate::player::PlayerSet));
     }
 }

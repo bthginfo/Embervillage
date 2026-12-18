@@ -27,6 +27,9 @@ pub const MAP_PX: u32 = 1024;
 /// Can one stand here: on the island, or on the floor of a place below or a room?
 pub fn walkable_at(t: &Terrain, p: Vec2) -> bool {
     if p.x > UNDER_X - 400.0 {
+        if crate::houseview::in_room(p) {
+            return crate::houseview::walkable(p);
+        }
         return crate::below::walkable(p);
     }
     t.walkable(p.x, p.y)
@@ -34,6 +37,9 @@ pub fn walkable_at(t: &Terrain, p: Vec2) -> bool {
 
 pub fn zone_name_at(t: &Terrain, x: f32, z: f32) -> &'static str {
     if x > UNDER_X - 400.0 {
+        if crate::houseview::in_room(Vec2::new(x, z)) {
+            return "Dein Haus";
+        }
         return crate::below::name_at(Vec2::new(x, z));
     }
     t.zone(x, z).name()

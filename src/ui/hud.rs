@@ -29,6 +29,31 @@ struct MoneyText;
 struct EnergyFill;
 #[derive(Component)]
 struct EnergyLabel;
+
+#[derive(Component)]
+struct HealthBox;
+
+#[derive(Component)]
+struct HealthFill;
+
+fn health_bar(game: Res<Game>, mut boxes: Query<&mut Node, (With<HealthBox>, Without<HealthFill>)>, mut fills: Query<&mut Node, With<HealthFill>>) {
+    if !game.is_changed() {
+        return;
+    }
+    let show = game.mine.floor > 0 || game.health < game.max_health - 0.5;
+    for mut n in &mut boxes {
+        let d = if show { Display::Flex } else { Display::None };
+        if n.display != d {
+            n.display = d;
+        }
+    }
+    let k = (game.health / game.max_health.max(1.0)).clamp(0.0, 1.0) * 100.0;
+    for mut n in &mut fills {
+        if n.width != percent(k) {
+            n.width = percent(k);
+        }
+    }
+}
 #[derive(Component)]
 struct SlotFrame(usize);
 #[derive(Component)]
@@ -130,6 +155,28 @@ fn spawn_hud(mut commands: Commands, ga: Res<GameAssets>) {
         ))
         .with_children(|p| {
             p.spawn((Node { width: percent(100), height: percent(100), border_radius: BorderRadius::all(px(6)), ..default() }, BackgroundColor(ENERGY), EnergyFill));
+        });
+        // ---- health: only shown when hurt or below the earth
+        root.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(16),
+                top: px(132),
+                width: px(180),
+                height: px(16),
+                border: UiRect::all(px(2)),
+                border_radius: BorderRadius::all(px(8)),
+                padding: UiRect::all(px(2)),
+                display: Display::None,
+                ..default()
+            },
+            BackgroundColor(WOOD_DEEP),
+            BorderColor::all(BERRY.with_alpha(0.8)),
+            Pickable::IGNORE,
+            HealthBox,
+        ))
+        .with_children(|p| {
+            p.spawn((Node { width: percent(100), height: percent(100), border_radius: BorderRadius::all(px(5)), ..default() }, BackgroundColor(HP_FILL), HealthFill));
         });
         root.spawn((Node { position_type: PositionType::Absolute, right: px(8), bottom: px(84), width: px(44), justify_content: JustifyContent::Center, ..default() }, Pickable::IGNORE, PadOnly))
             .with_children(|p| {
@@ -455,6 +502,6 @@ impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<HudDevice>()
             .add_systems(OnEnter(AppState::Playing), spawn_hud)
-            .add_systems(Update, (device_layout, update_hud, energy_bars, update_slots, update_hints, hud_visibility, zone_name).run_if(in_state(AppState::Playing)));
+            .add_systems(Update, (device_layout, update_hud, energy_bars, health_bar, update_slots, update_hints, hud_visibility, zone_name).run_if(in_state(AppState::Playing)));
     }
 }

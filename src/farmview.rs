@@ -19,6 +19,14 @@ use bevy::light::NotShadowCaster;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
+/// The farm's materials (also used for the wild places).
+#[derive(Resource, Clone)]
+pub struct FarmMats {
+    pub plain: Handle<SolidMat>,
+    pub rock: Handle<SolidMat>,
+    pub bark: Handle<SolidMat>,
+}
+
 #[derive(Resource)]
 struct FarmAssets {
     plain: Handle<SolidMat>,
@@ -41,15 +49,16 @@ struct FarmThing;
 
 /// A thing that was struck wobbles a moment.
 #[derive(Component)]
-struct Wobble {
-    t: f32,
-    base: Quat,
+pub struct Wobble {
+    pub t: f32,
+    pub base: Quat,
 }
 
 fn setup(mut commands: Commands, mut solids: ResMut<Assets<SolidMat>>) {
     let plain = solids.add(SolidMat { solid: SolidU { kind: Vec4::new(2.0, 1.0, 0.0, 0.0), moss: Vec4::ZERO } });
     let rock = solids.add(SolidMat { solid: SolidU { kind: Vec4::new(1.0, 0.9, 3.0, 0.4), moss: Vec4::new(0.165, 0.42, 0.18, 1.0) } });
     let bark = solids.add(SolidMat { solid: SolidU { kind: Vec4::new(0.0, 2.2, 5.0, 0.35), moss: Vec4::new(0.165, 0.42, 0.18, 1.0) } });
+    commands.insert_resource(FarmMats { plain: plain.clone(), rock: rock.clone(), bark: bark.clone() });
     commands.insert_resource(FarmAssets { plain, rock, bark, meshes: HashMap::default() });
     commands.insert_resource(Shown::default());
 }
@@ -68,8 +77,13 @@ pub fn crop_mesh(id: CropId, stage: u32, ripe: bool, dead: bool) -> MeshBuf {
     let leaf2 = if dead { lin(0x6a5030) } else { lin(d.leaf) * 0.75 };
     let fruit = lin(d.fruit);
     if stage == 0 {
-        mb.add_solid(&ico(0.16, 1), Transform::from_xyz(0.0, -0.06, 0.0).with_scale(Vec3::new(1.0, 0.5, 1.0)), lin(0x5a3a22));
-        mb.add_solid(&cone(0.03, 0.16, 4), Transform::from_xyz(0.0, 0.06, 0.0), leaf);
+        // (a little mound with the first green showing)
+        mb.add_solid(&ico(0.2, 1), Transform::from_xyz(0.0, 0.02, 0.0).with_scale(Vec3::new(1.0, 0.42, 1.0)), lin(0x4a2e1a));
+        for i in 0..3 {
+            let a = i as f32 * 2.1 + 0.4;
+            let dir = Quat::from_rotation_y(a) * Quat::from_rotation_x(0.55);
+            mb.add_solid(&cuboid(0.07, 0.02, 0.13), Transform::from_translation(Vec3::Y * 0.1 + dir * Vec3::new(0.0, 0.0, 0.06)).with_rotation(dir), leaf);
+        }
         return mb;
     }
     let g = (stage as f32 / 4.0).min(1.0);
@@ -171,6 +185,10 @@ pub fn crop_mesh(id: CropId, stage: u32, ripe: bool, dead: bool) -> MeshBuf {
         }
     }
     mb
+}
+
+pub fn obj_mesh_pub(o: Obj, t: Tile) -> (MeshBuf, u8) {
+    obj_mesh(o, t)
 }
 
 fn obj_mesh(o: Obj, t: Tile) -> (MeshBuf, u8) {
@@ -428,7 +446,7 @@ fn spawn_bin(mut commands: Commands, server: Res<AssetServer>, terrain: Res<Terr
     let h = terrain.height(SHIP_BIN.x, SHIP_BIN.y);
     commands.spawn((
         WorldAssetRoot(server.load(GltfAssetLabel::Scene(0).from_asset("models/dungeon/chest.glb"))),
-        Transform::from_xyz(SHIP_BIN.x, h, SHIP_BIN.y).with_rotation(Quat::from_rotation_y(std::f32::consts::PI * 0.0)).with_scale(Vec3::splat(1.3)),
+        Transform::from_xyz(SHIP_BIN.x, h, SHIP_BIN.y).with_rotation(Quat::from_rotation_y(std::f32::consts::PI * 0.0)).with_scale(Vec3::splat(0.8)),
         DespawnOnExit(AppState::Playing),
     ));
 }

@@ -98,8 +98,60 @@ enum Do {
     Panel(OpenPanel, PlayState),
     Clock(u32),
     Teleport(Vec2, f32),
+    /// stand before this villager, facing them
+    Meet(crate::game::village::Npc),
+    /// stand before the nearest wild place of this kind, facing it
+    Wild(crate::game::wild::Node),
+    /// change the game directly (to set up a test)
+    Edit(fn(&mut Game)),
+    /// in the mine: stand before the nearest rock (or creature, if true), facing it
+    Cave(bool),
+    /// stand before the nearest farm animal
+    Animal,
     Log,
     Quit,
+}
+
+fn setup_rich(g: &mut Game) {
+    use crate::game::items::{Item, Stack};
+    use crate::game::skills::{Skill, LEVEL_XP};
+    g.money = 40_000;
+    g.skills.xp[Skill::Mining.idx()] = LEVEL_XP[4];
+    for (it, n) in [(Item::Wood, 400), (Item::Stone, 200), (Item::CopperOre, 10), (Item::Coal, 3), (Item::Hay, 20)] {
+        let left = g.inv.add(Stack::new(it, n));
+        let _ = left;
+    }
+}
+
+fn select_sword(g: &mut Game) {
+    if let Some(i) = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == crate::game::items::Item::Sword)) {
+        if i < crate::game::HOTBAR {
+            g.selected = i;
+        }
+    }
+}
+
+fn setup_home(g: &mut Game) {
+    use crate::game::items::{Item, Stack};
+    g.money = 60_000;
+    for (it, n) in [(Item::Wood, 400), (Item::Stone, 200), (Item::Chair, 1), (Item::Egg, 2), (Item::Milk, 2), (Item::Potato, 1)] {
+        let _ = g.inv.add(Stack::new(it, n));
+    }
+    if let Some(i) = g.inv.slots.iter().position(|s| s.is_some_and(|s| s.item == Item::Chair)) {
+        g.inv.slots.swap(i, 6);
+        g.selected = 6;
+    }
+}
+
+fn furnish(g: &mut Game) {
+    use crate::game::items::Item;
+    for (c, it, r) in [((1, 2), Item::Table, 0), ((2, 2), Item::Stool, 0), ((2, 0), Item::Shelf, 0), ((3, 0), Item::Candles, 0), ((4, 0), Item::BannerBlue, 0), ((5, 0), Item::PottedPlant, 0), ((5, 3), Item::Barrel, 0), ((0, 3), Item::Trunk, 1)] {
+        g.home.furniture.entry(c).or_insert((it, r));
+    }
+}
+
+fn deep(g: &mut Game) {
+    g.mine.deepest = 12;
 }
 
 fn plan(name: &str) -> Vec<(f32, Do)> {
@@ -128,6 +180,166 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
             v.push((1.0, Quit));
             v
         }
+        "village" => {
+            use crate::game::village::Npc;
+            use crate::game::wild::Node;
+            vec![
+                (2.0, Clock(10 * 60)),
+                (0.5, Meet(Npc::Hanne)),
+                (3.0, Shot("v01_hanne")),
+                (0.3, Press(Btn::A)),
+                (1.5, Shot("v02_talk")),
+                (0.3, Press(Btn::A)),
+                (1.5, Shot("v03_shop")),
+                (0.3, Press(Btn::A)),
+                (1.0, Press(Btn::RB)),
+                (1.0, Shot("v04_sell")),
+                (0.3, Press(Btn::B)),
+                (0.8, Press(Btn::B)),
+                (0.8, Meet(Npc::Albrecht)),
+                (2.5, Shot("v05_albrecht")),
+                (0.3, Press(Btn::A)),
+                (1.0, Press(Btn::A)),
+                (1.5, Shot("v06_handin")),
+                (0.3, Press(Btn::B)),
+                (0.5, Teleport(crate::npcview::BOARD_POS + Vec2::new(0.0, 1.6), 0.0)),
+                (0.1, Cmd(crate::game::Cmd::Select(0))),
+                (2.0, Shot("v07_square")),
+                (0.3, Panel(OpenPanel::Board, PlayState::Dialogue)),
+                (1.0, Press(Btn::A)),
+                (1.5, Shot("v08_board")),
+                (0.3, Press(Btn::B)),
+                (0.5, Cmd(crate::game::Cmd::Pick(crate::game::items::Item::Wood, 60))),
+                (0.3, Press(Btn::Start)),
+                (0.8, Press(Btn::RB)),
+                (1.0, Press(Btn::A)),
+                (1.2, Shot("v09_craft")),
+                (0.3, Press(Btn::RB)),
+                (1.2, Shot("v10_journal")),
+                (0.3, Press(Btn::B)),
+                (0.5, Teleport(Vec2::new(-420.0, -100.0), 1.2)),
+                (3.0, Wild(Node::Log)),
+                (0.5, Slot(2)),
+                (1.5, Shot("v11_log")),
+                (0.3, Press(Btn::X)),
+                (0.7, Press(Btn::X)),
+                (0.7, Press(Btn::X)),
+                (0.7, Press(Btn::X)),
+                (0.7, Press(Btn::X)),
+                (0.7, Press(Btn::X)),
+                (1.0, Shot("v12_log_done")),
+                (0.3, Wild(Node::Forage)),
+                (1.5, Shot("v13_forage")),
+                (0.3, Press(Btn::A)),
+                (1.0, Shot("v14_picked")),
+                (0.3, Teleport(Vec2::new(60.0, -330.0), 0.0)),
+                (3.0, Wild(Node::Rock)),
+                (0.3, Slot(3)),
+                (1.5, Shot("v15_rock")),
+                (0.3, Log),
+                (0.5, Quit),
+            ]
+        }
+        "home" => {
+            use crate::game::shop::ShopId;
+            use crate::game::Cmd as C;
+            let door = crate::world::layout::HOUSE_DOOR;
+            vec![
+                (2.0, Clock(10 * 60)),
+                (0.3, Edit(setup_home)),
+                (0.3, Teleport(door + Vec2::new(0.0, 3.0), 0.0)),
+                (3.0, Shot("h01_door")),
+                (0.3, Cmd(C::EnterHouse)),
+                (4.0, Shot("h02_inside")),
+                (0.3, Press(Btn::X)),
+                (1.0, Press(Btn::Y)),
+                (1.0, Shot("h03_chair")),
+                (0.3, Edit(furnish)),
+                (3.0, Shot("h04_furnished")),
+                (0.3, Panel(OpenPanel::Shop(ShopId::Carpenter), PlayState::Shop)),
+                (1.0, Press(Btn::LB)),
+                (1.2, Shot("h05_carpenter")),
+                (0.3, Press(Btn::A)),
+                (1.0, Panel(OpenPanel::None, PlayState::World)),
+                (3.0, Shot("h06_bigger")),
+                (0.3, Panel(OpenPanel::Cook, PlayState::Dialogue)),
+                (1.2, Shot("h07_cook")),
+                (0.3, Press(Btn::A)),
+                (1.0, Shot("h08_cooked")),
+                (0.3, Panel(OpenPanel::None, PlayState::World)),
+                (0.5, Cmd(C::LeaveHouse)),
+                (3.0, Shot("h09_out")),
+                (0.5, Log),
+                (0.5, Quit),
+            ]
+        }
+        "mine" => {
+            use crate::game::animals::{House, Kind};
+            use crate::game::shop::ShopId;
+            use crate::game::Cmd as C;
+            vec![
+                (2.0, Clock(10 * 60)),
+                (0.3, Edit(setup_rich)),
+                (0.5, Panel(OpenPanel::Lift, PlayState::Dialogue)),
+                (1.5, Shot("m01_lift")),
+                (0.3, Press(Btn::A)),
+                (4.0, Shot("m02_floor1")),
+                (0.3, Cave(false)),
+                (0.3, Slot(3)),
+                (1.5, Shot("m03_rock")),
+                (0.3, Press(Btn::X)),
+                (0.8, Press(Btn::X)),
+                (0.8, Press(Btn::X)),
+                (0.8, Press(Btn::X)),
+                (1.0, Shot("m04_rock_done")),
+                (0.3, Edit(select_sword)),
+                (0.3, Cave(true)),
+                (1.5, Shot("m05_foe")),
+                (0.3, Press(Btn::X)),
+                (0.7, Press(Btn::X)),
+                (0.7, Press(Btn::X)),
+                (0.7, Press(Btn::X)),
+                (0.8, Shot("m06_fight")),
+                (0.3, Edit(deep)),
+                (0.3, Cmd(C::LeaveMine)),
+                (1.0, Cmd(C::EnterMine(10))),
+                (4.0, Shot("m07_floor10")),
+                (0.3, Cmd(C::LeaveMine)),
+                (3.0, Shot("m08_out")),
+                (0.3, Cmd(C::Build(House::Coop))),
+                (0.3, Cmd(C::Build(House::Barn))),
+                (0.3, Cmd(C::BuyAnimal(Kind::Hen))),
+                (0.3, Cmd(C::BuyAnimal(Kind::Hen))),
+                (0.3, Cmd(C::BuyAnimal(Kind::Cow))),
+                (0.3, Cmd(C::BuyAnimal(Kind::Sheep))),
+                (0.5, Teleport(Vec2::new(-184.0, 100.0), 3.0)),
+                (5.0, Shot("m09_ranch")),
+                (0.5, Animal),
+                (1.5, Shot("m10_animal")),
+                (0.3, Press(Btn::A)),
+                (1.0, Shot("m11_petted")),
+                (0.3, Panel(OpenPanel::Shop(ShopId::Ranch), PlayState::Shop)),
+                (1.0, Press(Btn::LB)),
+                (1.2, Shot("m12_ranch_tab")),
+                (0.3, Panel(OpenPanel::Shop(ShopId::Smithy), PlayState::Shop)),
+                (1.0, Press(Btn::LB)),
+                (1.2, Shot("m13_smithy")),
+                (0.3, Press(Btn::Down)),
+                (0.3, Press(Btn::A)),
+                (1.2, Shot("m14_smelted")),
+                (0.3, Panel(OpenPanel::None, PlayState::World)),
+                (0.5, Panel(OpenPanel::Menu, PlayState::Menu)),
+                (0.8, Press(Btn::RB)),
+                (0.4, Press(Btn::RB)),
+                (0.4, Press(Btn::RB)),
+                (1.2, Shot("m15_talent")),
+                (0.3, Press(Btn::A)),
+                (1.2, Shot("m16_talent_chosen")),
+                (0.3, Press(Btn::B)),
+                (0.5, Log),
+                (0.5, Quit),
+            ]
+        }
         _ => vec![
             (2.5, Shot("03_morning")),
             (0.5, Slot(0)),
@@ -146,7 +358,6 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
             (0.5, Cmd(crate::game::Cmd::Pick(crate::game::items::Item::Blackberry, 6))),
             (0.3, Panel(OpenPanel::Bin, PlayState::Shop)),
             (1.0, Shot("07_bin")),
-            (0.3, Press(Btn::Down)),
             (0.3, Press(Btn::A)),
             (1.0, Shot("07b_bin_after")),
             (0.5, Press(Btn::B)),
@@ -182,9 +393,13 @@ fn drive(
     mut open: ResMut<OpenPanel>,
     mut next_play: ResMut<NextState<PlayState>>,
     mut exit: MessageWriter<AppExit>,
-    mut player: Query<&mut Transform, (With<Player>, Without<GameCamera>)>,
+    mut player: Query<(&mut Transform, &mut crate::player::Mover), (With<Player>, Without<GameCamera>)>,
     mut cam: Query<&mut GameCamera>,
     terrain: Option<Res<Terrain>>,
+    villagers: Query<(&Transform, &crate::npcview::Villager), Without<Player>>,
+    wild: Res<crate::wildview::WildShown>,
+    (cave, ranch): (Res<crate::below::Shown>, Res<crate::ranchview::RanchShown>),
+    foes: Query<(&Transform, &crate::below::FoeBody), (Without<Player>, Without<GameCamera>)>,
 ) {
     let Some(mut at) = at else { return };
     let s = *state.get();
@@ -243,8 +458,58 @@ fn drive(
                         g.clock = *m;
                     }
                 }
+                Do::Meet(n) => {
+                    if let Some((vt, _)) = villagers.iter().find(|(_, v)| v.npc == *n) {
+                        let vp = crate::util::flat(vt.translation);
+                        // (from the side of the square, so the camera sees them)
+                        let away = (crate::world::layout::SQUARE - vp).normalize_or(Vec2::Y);
+                        stand(&mut player, &mut cam, terrain.as_deref(), vp + away * 1.7, vp);
+                    }
+                }
+                Do::Wild(node) => {
+                    let pp = player.single().map(|(t, _)| crate::util::flat(t.translation)).unwrap_or_default();
+                    let best = wild.spots.values().filter(|(s, _, _)| s.node == *node).min_by(|a, b| a.0.pos.distance(pp).total_cmp(&b.0.pos.distance(pp)));
+                    match best {
+                        Some((s, _, _)) => {
+                            let away = (pp - s.pos).normalize_or(Vec2::Y);
+                            stand(&mut player, &mut cam, terrain.as_deref(), s.pos + away * 1.2, s.pos);
+                            at.log.push(format!("wild {:?} {:?} at {:?}", s.node, s.habitat, s.pos));
+                        }
+                        None => at.log.push(format!("no wild {node:?} near {pp:?}")),
+                    }
+                }
+                Do::Edit(f) => {
+                    if let Some(g) = game.as_mut() {
+                        f(g);
+                    }
+                }
+                Do::Cave(foe) => {
+                    let pp = player.single().map(|(t, _)| crate::util::flat(t.translation)).unwrap_or_default();
+                    let target = if *foe {
+                        foes.iter().filter(|(_, f)| f.hp > 0.0).map(|(t, _)| crate::util::flat(t.translation)).min_by(|a, b| a.distance(pp).total_cmp(&b.distance(pp)))
+                    } else {
+                        let broken = game.as_ref().map(|g| g.mine.broken.clone()).unwrap_or_default();
+                        cave.floor.as_ref().and_then(|f| {
+                            f.rocks.iter().enumerate().filter(|(i, _)| !broken.contains(&(*i as u32))).map(|(_, (c, _))| crate::below::cell_center(*c)).min_by(|a, b| a.distance(pp).total_cmp(&b.distance(pp)))
+                        })
+                    };
+                    if let Some(t) = target {
+                        // (a free spot beside it)
+                        let spot = (0..16).map(|k| t + Vec2::from_angle(k as f32 * std::f32::consts::TAU / 16.0) * 1.3).find(|p| crate::below::walkable(*p));
+                        if let Some(sp) = spot {
+                            stand(&mut player, &mut cam, terrain.as_deref(), sp, t);
+                        }
+                    }
+                }
+                Do::Animal => {
+                    let pp = player.single().map(|(t, _)| crate::util::flat(t.translation)).unwrap_or_default();
+                    if let Some((_, p, _)) = ranch.pos.iter().filter(|(_, _, seen)| *seen).min_by(|a, b| a.1.distance(pp).total_cmp(&b.1.distance(pp))) {
+                        let away = (pp - *p).normalize_or(Vec2::Y);
+                        stand(&mut player, &mut cam, terrain.as_deref(), *p + away * 1.3, *p);
+                    }
+                }
                 Do::Teleport(pos, yaw) => {
-                    if let (Ok(mut tf), Some(t)) = (player.single_mut(), terrain.as_ref()) {
+                    if let (Ok((mut tf, _)), Some(t)) = (player.single_mut(), terrain.as_ref()) {
                         tf.translation = Vec3::new(pos.x, ground_height(t, pos.x, pos.y), pos.y);
                     }
                     if let Ok(mut cm) = cam.single_mut() {
@@ -256,7 +521,23 @@ fn drive(
                 Do::Log => {
                     if let Some(g) = game.as_ref() {
                         let crops: Vec<String> = g.farm.soil.iter().filter_map(|(t, s)| s.crop.map(|c| format!("{t:?}:{:?} age {} watered {}", c.id, c.age, s.watered))).collect();
-                        let line = format!("day {} clock {} money {} energy {:.0} hand {:?} crops {:?} bin {:?}", g.day, g.clock_text(), g.money, g.energy, g.in_hand().map(|s| s.item), crops, g.bin);
+                        let inv: Vec<String> = g.inv.slots.iter().flatten().map(|s| format!("{}x{:?}", s.count, s.item)).collect();
+                        let line = format!(
+                            "day {} clock {} money {} energy {:.0} hand {:?} crops {:?} bin {:?} inv {:?} story {} ready {} board {:?} bonds {:?} stats {:?}",
+                            g.day,
+                            g.clock_text(),
+                            g.money,
+                            g.energy,
+                            g.in_hand().map(|s| s.item),
+                            crops,
+                            g.bin,
+                            inv,
+                            g.quests.story,
+                            g.quests.story_ready,
+                            g.quests.board,
+                            g.bonds,
+                            g.stats
+                        );
                         info!("AUTOTEST {line}");
                         at.log.push(line);
                     }
@@ -277,6 +558,23 @@ fn drive(
     // (walking stops when its time is up)
     if !at.hold.iter().any(|(b, _)| *b == Btn::L3) {
         at.move_axis = Vec2::ZERO;
+    }
+}
+
+/// Put the player here, looking at that, with the camera behind them.
+fn stand(player: &mut Query<(&mut Transform, &mut crate::player::Mover), (With<Player>, Without<GameCamera>)>, cam: &mut Query<&mut GameCamera>, terrain: Option<&Terrain>, at: Vec2, look: Vec2) {
+    let f = (look - at).normalize_or(Vec2::Y);
+    if let (Ok((mut tf, mut mv)), Some(t)) = (player.single_mut(), terrain) {
+        tf.translation = Vec3::new(at.x, ground_height(t, at.x, at.y), at.y);
+        tf.rotation = Quat::from_rotation_y(f.x.atan2(f.y));
+        mv.facing = f;
+        mv.vel = Vec2::ZERO;
+    }
+    if let Ok(mut cm) = cam.single_mut() {
+        // (the camera sits behind the player: opposite their facing)
+        cm.yaw = (-f.x).atan2(-f.y);
+        cm.dist = 9.0;
+        cm.pitch = 0.5;
     }
 }
 

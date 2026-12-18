@@ -163,7 +163,7 @@ fn draw_panel(
                         });
                         item_info(r, &ga, &game, game.inv.slots[ps.cursor]);
                     });
-                    let value: u64 = game.bin.iter().map(|s| s.price() as u64 * s.count as u64).sum();
+                    let value: u64 = game.bin.iter().map(|s| game.sell_price(s) as u64 * s.count as u64).sum();
                     let n: u32 = game.bin.iter().map(|s| s.count).sum();
                     p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(12), align_items: AlignItems::Center, ..default() }).with_children(|r| {
                         r.spawn(text(&ga, format!("In der Kiste: {n} Stück · {}", super::money(value)), FontKind::Bold, 17.0, HONEY_HI));
@@ -273,7 +273,7 @@ fn night(
     }
     let tapped = taps.read().count() > 0;
     if night.t > 1.0 && (controls.confirm() || tapped || std::env::var("EMBERVILLAGE_AUTOTEST").is_ok() && night.t > 2.5) {
-        crate::player::wake_up(&terrain, &mut player);
+        crate::player::wake_up(&terrain, &game, &mut player);
         crate::session::save_now(&game, &session, &mut toasts);
         fade.start(1.2);
         fade.t = 0.6;

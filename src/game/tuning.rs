@@ -16,3 +16,7 @@ pub const WALK_SPEED: f32 = 4.2;
 pub const RUN_SPEED: f32 = 6.6;
 /// how far in front of the player the tool lands (m)
 pub const REACH: f32 = 1.3;
+/// blows for a fallen log, a rock and an ore rock in the wild (a better tool hits harder)
+pub const WILD_LOG_HP: u32 = 5;
+pub const WILD_ROCK_HP: u32 = 3;
+pub const WILD_ORE_HP: u32 = 5;

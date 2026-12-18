@@ -6,7 +6,7 @@ use super::items::Item;
 use super::tuning;
 use super::Weather;
 use crate::util::{hash2, value_noise, Rng};
-use crate::world::layout::{tile_center, FARM_H, FARM_POND, FARM_W, HOUSE_DOOR, HOUSE_POS, SHIP_BIN, TILE};
+use crate::world::layout::{tile_center, BARN_HALF, BARN_POS, COOP_HALF, COOP_POS, FARM_H, FARM_POND, FARM_W, HOUSE_DOOR, HOUSE_POS, SHIP_BIN, TILE};
 use bevy::math::{IVec2, Vec2};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -113,7 +113,7 @@ impl Obj {
     }
 }
 
-mod pairs {
+pub(super) mod pairs {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
     use std::collections::BTreeMap;
 
@@ -142,7 +142,12 @@ pub fn reserved(t: Tile) -> bool {
     }
     let p = world_of(t);
     let (pc, pr) = FARM_POND;
-    p.distance(pc) < pr + 1.2 || (p - HOUSE_POS).abs().max_element() < 5.5 || p.distance(SHIP_BIN) < 1.6 || (p.distance(HOUSE_DOOR) < 2.4)
+    p.distance(pc) < pr + 1.2
+        || (p - HOUSE_POS).abs().max_element() < 5.5
+        || p.distance(SHIP_BIN) < 1.6
+        || (p.distance(HOUSE_DOOR) < 2.4)
+        || (p - COOP_POS).abs().max_element() < COOP_HALF + 0.6
+        || (p - BARN_POS).abs().max_element() < BARN_HALF + 0.6
 }
 
 impl Farm {

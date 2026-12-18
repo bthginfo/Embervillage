@@ -5,6 +5,7 @@ use super::theme::*;
 use super::OpenPanel;
 use crate::assets::GameAssets;
 use crate::game::items::{Cat, Stack};
+use crate::game::craft::RECIPES;
 use crate::game::skills::Skill;
 use crate::game::{Cmd, Game, BACKPACK, HOTBAR};
 use crate::input::{Btn, Controls, Nav};
@@ -22,10 +23,17 @@ pub struct MenuState {
     /// the place picked up to be moved
     pub held: Option<usize>,
     pub sys: usize,
+    /// the recipe chosen in the crafting tab
+    pub craft: usize,
+    /// which of two talents is marked
+    pub talent: usize,
     pub dirty: bool,
 }
 
-const TABS: [&str; 3] = ["Rucksack", "Fähigkeiten", "Spiel"];
+const TABS: [&str; 5] = ["Rucksack", "Handwerk", "Aufgaben", "Fähigkeiten", "Spiel"];
+const T_CRAFT: usize = 1;
+const T_SKILLS: usize = 3;
+const T_SYS: usize = 4;
 
 #[derive(Component)]
 struct MenuRoot;
@@ -109,7 +117,7 @@ pub fn item_info(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, st:
         });
 }
 
-fn backpack(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons, images: &mut Assets<Image>, game: &Game, cursor: usize, held: Option<usize>, scope: TapScope) {
+pub fn backpack(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons, images: &mut Assets<Image>, game: &Game, cursor: usize, held: Option<usize>, scope: TapScope) {
     p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(4), ..default() }).with_children(|g| {
         for r in 0..BACKPACK / COLS {
             g.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(4), margin: UiRect::bottom(px(if r == 0 { 8 } else { 0 })), ..default() }).with_children(|row| {
@@ -172,9 +180,19 @@ fn menu_input(
                     } else {
                         ms.cursor = t.index;
                     }
-                } else if ms.tab == 2 {
+                } else if ms.tab == T_SYS {
                     ms.sys = t.index;
                     controls.force(Btn::A);
+                } else if ms.tab == T_CRAFT {
+                    if ms.craft == t.index {
+                        controls.force(Btn::A);
+                    }
+                    ms.craft = t.index;
+                } else if ms.tab == T_SKILLS {
+                    if ms.talent == t.index {
+                        controls.force(Btn::A);
+                    }
+                    ms.talent = t.index.min(1);
                 }
                 ms.dirty = true;
             }
@@ -233,7 +251,39 @@ fn menu_input(
                 ms.dirty = true;
             }
         }
-        2 => {
+        T_CRAFT => {
+            let n = RECIPES.len();
+            match nav {
+                Some(Nav::Up) => ms.craft = (ms.craft + n - 2) % n,
+                Some(Nav::Down) => ms.craft = (ms.craft + 2) % n,
+                Some(Nav::Left) => ms.craft = (ms.craft + n - 1) % n,
+                Some(Nav::Right) => ms.craft = (ms.craft + 1) % n,
+                None => {}
+            }
+            if nav.is_some() {
+                ms.dirty = true;
+            }
+            if controls.confirm() {
+                cmds.write(PlayerCommand(Cmd::Craft(RECIPES[ms.craft].out)));
+                ms.dirty = true;
+            }
+        }
+        T_SKILLS => {
+            if let Some((sk, l)) = game.talent_due() {
+                if nav.is_some() {
+                    ms.talent = 1 - ms.talent.min(1);
+                    ms.dirty = true;
+                }
+                let ch = crate::game::talents::Talent::choices(sk, l);
+                if controls.confirm() {
+                    if let Some(t) = ch.get(ms.talent) {
+                        cmds.write(PlayerCommand(Cmd::ChooseTalent(*t)));
+                        ms.dirty = true;
+                    }
+                }
+            }
+        }
+        T_SYS => {
             if let Some(Nav::Up | Nav::Down) = nav {
                 ms.sys = 1 - ms.sys.min(1);
                 ms.dirty = true;
@@ -303,7 +353,8 @@ fn draw_menu(
                             Tappable::Choose(TapScope::MenuTab, i),
                         ))
                         .with_children(|b| {
-                            b.spawn(text(&ga, *t, FontKind::Bold, 18.0, if sel { INK } else { CREAM_DIM }));
+                            let label = if i == T_SKILLS && game.talent_due().is_some() { format!("{t} !") } else { t.to_string() };
+                            b.spawn(text(&ga, label, FontKind::Bold, 18.0, if sel { INK } else if i == T_SKILLS && game.talent_due().is_some() { HONEY_HI } else { CREAM_DIM }));
                         });
                     }
                     if device != crate::input::Device::Touch {
@@ -329,8 +380,10 @@ fn draw_menu(
                         hints.push((Btn::B, "Schließen"));
                         hint_row(p, &ga, device, &hints);
                     }
-                    1 => {
-                        p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(8), width: px(600), ..default() }).with_children(|c| {
+                    T_CRAFT => craft_tab(p, &ga, &mut icons, &mut images, &game, ms.craft, device),
+                    2 => journal_tab(p, &ga, &game, device),
+                    T_SKILLS => {
+                        p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(6), width: px(720), ..default() }).with_children(|c| {
                             for s in Skill::ALL {
                                 let l = game.skills.level(s);
                                 let k = game.skills.progress(s);
@@ -347,11 +400,38 @@ fn draw_menu(
                                         }
                                     });
                                     r.spawn(text(&ga, format!("Stufe {l}"), FontKind::Ui, 16.0, CREAM_DIM));
+                                    let mine: Vec<&str> = game.talents.iter().filter(|t| t.def().skill == s).map(|t| t.def().name).collect();
+                                    if !mine.is_empty() {
+                                        r.spawn(text(&ga, mine.join(", "), FontKind::Ui, 14.0, HONEY_HI));
+                                    }
                                 });
                             }
                         });
+                        let due = game.talent_due();
+                        if let Some((sk, l)) = due {
+                            p.spawn(text(&ga, format!("Neues Talent für {} (Stufe {l}) – wähle eins:", sk.name()), FontKind::Bold, 17.0, HONEY_HI));
+                            p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(12), ..default() }).with_children(|r| {
+                                for (i, t) in crate::game::talents::Talent::choices(sk, l).iter().enumerate() {
+                                    let sel = ms.talent == i;
+                                    r.spawn((
+                                        Node { flex_direction: FlexDirection::Column, row_gap: px(3), width: px(320), padding: UiRect::axes(px(12), px(8)), border: UiRect::all(px(2)), border_radius: BorderRadius::all(px(10)), ..default() },
+                                        BackgroundColor(if sel { Color::srgba(0.52, 0.35, 0.16, 0.95) } else { WOOD_DEEP }),
+                                        BorderColor::all(if sel { HONEY_HI } else { Color::NONE }),
+                                        Tappable::Select(TapScope::Menu, i),
+                                    ))
+                                    .with_children(|b| {
+                                        b.spawn(text(&ga, t.def().name, FontKind::Bold, 18.0, CREAM));
+                                        b.spawn(text(&ga, t.def().desc, FontKind::Ui, 14.0, CREAM_DIM));
+                                    });
+                                }
+                            });
+                        }
                         p.spawn(text(&ga, format!("Geerntet: {} · Verschickt: {} · Verdient: {}", game.stats.harvested, game.stats.shipped, super::money(game.stats.earned)), FontKind::Ui, 15.0, CREAM_DIM));
-                        hint_row(p, &ga, device, &[(Btn::B, "Schließen")]);
+                        if due.is_some() {
+                            hint_row(p, &ga, device, &[(Btn::A, "Talent wählen"), (Btn::B, "Schließen")]);
+                        } else {
+                            hint_row(p, &ga, device, &[(Btn::B, "Schließen")]);
+                        }
                     }
                     _ => {
                         p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(10), width: px(420), align_items: AlignItems::Stretch, ..default() }).with_children(|c| {
@@ -374,6 +454,86 @@ fn draw_menu(
                 }
             });
         });
+}
+
+/// The recipes: what can be made, from what; what is not learnt yet says how to learn it.
+fn craft_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons, images: &mut Assets<Image>, game: &Game, cursor: usize, device: crate::input::Device) {
+    p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(14), ..default() }).with_children(|r| {
+        r.spawn(Node { display: Display::Grid, grid_template_columns: vec![RepeatedGridTrack::px(2, 290.0)], column_gap: px(6), row_gap: px(5), ..default() }).with_children(|g| {
+            for (i, rc) in RECIPES.iter().enumerate() {
+                let sel = cursor == i;
+                let known = rc.known(game);
+                let ok = known && rc.affordable(game);
+                g.spawn((
+                    Node { flex_direction: FlexDirection::Row, column_gap: px(8), align_items: AlignItems::Center, padding: UiRect::axes(px(6), px(2)), border: UiRect::all(px(2)), border_radius: BorderRadius::all(px(8)), ..default() },
+                    BackgroundColor(if sel { Color::srgba(0.52, 0.35, 0.16, 0.95) } else { WOOD_DEEP }),
+                    BorderColor::all(if sel { HONEY_HI } else { Color::NONE }),
+                    Tappable::Select(TapScope::Menu, i),
+                ))
+                .with_children(|row| {
+                    let mut img = ImageNode::new(icons.get(images, rc.out));
+                    if !known {
+                        img.color = Color::srgba(0.2, 0.2, 0.2, 0.7);
+                    }
+                    row.spawn((img, Node { width: px(30), height: px(30), ..default() }, Pickable::IGNORE));
+                    let name = if known { rc.out.name().to_string() } else { "???".to_string() };
+                    row.spawn(text(ga, name, FontKind::Bold, 15.0, if ok { CREAM } else if known { CREAM_DIM } else { MUTED }));
+                });
+            }
+        });
+        let rc = &RECIPES[cursor.min(RECIPES.len() - 1)];
+        r.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(5), width: px(260), padding: UiRect::all(px(12)), border_radius: BorderRadius::all(px(12)), ..default() }).insert(BackgroundColor(PAPER)).with_children(|c| {
+            if !rc.known(game) {
+                let (s, l) = rc.learn.expect("learn");
+                c.spawn(text(ga, "Noch nicht gelernt", FontKind::Bold, 18.0, INK));
+                c.spawn(text(ga, format!("Kommt mit {} Stufe {}.", s.name(), l), FontKind::Body, 15.0, INK));
+                return;
+            }
+            let title = if rc.count > 1 { format!("{}× {}", rc.count, rc.out.name()) } else { rc.out.name().to_string() };
+            c.spawn(text(ga, title, FontKind::Bold, 19.0, INK));
+            c.spawn(text(ga, rc.out.def().desc, FontKind::Body, 14.0, INK));
+            c.spawn(text(ga, "Du brauchst:", FontKind::Bold, 15.0, Color::srgb(0.45, 0.32, 0.2)));
+            for (it, n) in rc.needs {
+                let have = game.inv.count(*it);
+                c.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(6), align_items: AlignItems::Center, ..default() }).with_children(|l| {
+                    l.spawn((ImageNode::new(icons.get(images, *it)), Node { width: px(24), height: px(24), ..default() }));
+                    l.spawn(text(ga, format!("{} {}/{}", it.name(), have.min(*n), n), FontKind::Ui, 15.0, if have >= *n { Color::srgb(0.2, 0.45, 0.12) } else { Color::srgb(0.7, 0.2, 0.2) }));
+                });
+            }
+        });
+    });
+    hint_row(p, ga, device, &[(Btn::A, "Herstellen"), (Btn::B, "Schließen")]);
+}
+
+/// The story step and the requests taken on.
+fn journal_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, device: crate::input::Device) {
+    p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(8), width: px(640), ..default() }).with_children(|c| {
+        match crate::game::quests::STORY.get(game.quests.story) {
+            Some(s) => {
+                c.spawn(text(ga, format!("Geschichte {}/{}: {}", game.quests.story + 1, crate::game::quests::STORY.len(), s.title), FontKind::Bold, 20.0, HONEY_HI));
+                c.spawn(text(ga, s.text, FontKind::Body, 16.0, CREAM));
+                let (a, b) = game.story_progress().unwrap_or((0, 1));
+                let state = if game.quests.story_ready { format!("Geschafft! Sprich mit {}.", s.giver.name()) } else { format!("Stand: {} von {}", a.min(b), b) };
+                c.spawn(text(ga, state, FontKind::Ui, 15.0, LEAF));
+            }
+            None => {
+                c.spawn(text(ga, "Die Geschichte des Hofs ist erzählt – für jetzt.", FontKind::Bold, 18.0, HONEY_HI));
+            }
+        }
+        c.spawn(Node { height: px(6), ..default() });
+        c.spawn(text(ga, "Angenommene Bitten", FontKind::Bold, 18.0, HONEY_HI));
+        let mine: Vec<_> = game.quests.board.iter().filter(|r| r.accepted).collect();
+        if mine.is_empty() {
+            c.spawn(text(ga, "Keine. Am Aushang auf dem Dorfplatz hängen die Bitten der Leute.", FontKind::Body, 15.0, CREAM_DIM));
+        }
+        for r in mine {
+            let have = game.inv.count(r.item);
+            let left = r.until.saturating_sub(game.day) + 1;
+            c.spawn(text(ga, format!("{} · {}/{} · Lohn {} · noch {} Tage", r.text(), have.min(r.count), r.count, super::money(r.reward), left), FontKind::Ui, 16.0, if have >= r.count { LEAF } else { CREAM }));
+        }
+        c.spawn(text(ga, format!("Erfüllte Bitten: {}", game.quests.requests_done), FontKind::Ui, 14.0, CREAM_DIM));
+    });
+    hint_row(p, ga, device, &[(Btn::B, "Schließen")]);
 }
 
 pub struct MenuPlugin;

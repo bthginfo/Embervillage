@@ -95,10 +95,12 @@ pub enum Model {
     Wolf,
     Beetle,
     Firefly,
+    Chicken,
+    Cow,
 }
 
 impl Model {
-    pub const ALL: [Model; 21] = [
+    pub const ALL: [Model; 23] = [
         Model::Knight,
         Model::Mage,
         Model::Rogue,
@@ -120,6 +122,8 @@ impl Model {
         Model::Wolf,
         Model::Beetle,
         Model::Firefly,
+        Model::Chicken,
+        Model::Cow,
     ];
     pub fn path(self) -> &'static str {
         match self {
@@ -144,6 +148,8 @@ impl Model {
             Model::Wolf => "models/creatures/wolf.glb",
             Model::Beetle => "models/creatures/beetle.glb",
             Model::Firefly => "models/creatures/firefly.glb",
+            Model::Chicken => "models/farm/chicken.glb",
+            Model::Cow => "models/farm/cow.glb",
         }
     }
     pub fn is_creature(self) -> bool {
@@ -166,6 +172,8 @@ impl Model {
             Model::Firefly => (0.75, 1.4),
             Model::Fox => (1.25, 0.0),
             Model::Deer => (0.85, 0.0),
+            Model::Chicken => (0.8, 0.0),
+            Model::Cow => (1.0, 0.0),
             _ => (0.78, 0.0),
         }
     }

@@ -2,11 +2,20 @@
 //! player can do as a checked command ([`Cmd`]) that either changes the state and says what happened ([`Ev`]), or
 //! is refused with a reason. The visible world only reads this state and sends commands; tests drive it directly.
 
+pub mod animals;
+pub mod cave;
+pub mod craft;
 pub mod crops;
 pub mod farm;
+pub mod home;
 pub mod items;
+pub mod quests;
+pub mod shop;
 pub mod skills;
+pub mod talents;
 pub mod tuning;
+pub mod village;
+pub mod wild;
 
 use crate::util::Rng;
 use bevy::prelude::Resource;
@@ -15,6 +24,8 @@ use farm::{Farm, Obj, Soil, Tile};
 use items::{Cat, Item, Stack};
 use serde::{Deserialize, Serialize};
 use skills::{Skill, Skills};
+use std::collections::BTreeMap;
+use village::{Bond, Npc};
 
 pub const DAYS_PER_SEASON: u32 = 28;
 /// The clock in minutes since midnight: the day begins at six and ends (one faints) at two at night.
@@ -86,6 +97,16 @@ impl ToolLevels {
 
 pub fn tool_level_name(l: u8) -> &'static str {
     ["", "Kupfer-", "Eisen-", "Gold-", "Glut-"][l.min(4) as usize]
+}
+
+/// A tool's name with its level, as one word ("Kupferhacke", "Eisenschwert").
+pub fn tool_full_name(t: items::Item, l: u8) -> String {
+    let pre = tool_level_name(l).trim_end_matches('-');
+    if pre.is_empty() {
+        t.name().to_string()
+    } else {
+        format!("{pre}{}", t.name().to_lowercase())
+    }
 }
 
 /// The backpack: the first ten places are the hotbar.
@@ -198,6 +219,20 @@ pub struct Stats {
     pub shipped: u32,
     pub tilled: u32,
     pub steps: u32,
+    #[serde(default)]
+    pub spent: u64,
+    #[serde(default)]
+    pub visited_village: bool,
+    #[serde(default)]
+    pub crafted: u32,
+    #[serde(default)]
+    pub foraged: u32,
+    #[serde(default)]
+    pub stone: u32,
+    #[serde(default)]
+    pub slain: u32,
+    #[serde(default)]
+    pub cooked: u32,
 }
 
 /// The whole game, as it is saved.
@@ -235,6 +270,24 @@ pub struct Game {
     /// the player slept in their bed (or fainted) and the morning report is still to be shown
     #[serde(default)]
     pub report_pending: bool,
+    /// how well the player knows each villager
+    #[serde(default)]
+    pub bonds: BTreeMap<Npc, Bond>,
+    #[serde(default)]
+    pub quests: quests::Quests,
+    #[serde(default)]
+    pub wild: wild::Wild,
+    #[serde(default)]
+    pub mine: cave::Mine,
+    #[serde(default)]
+    pub talents: Vec<talents::Talent>,
+    #[serde(default)]
+    pub ranch: animals::Ranch,
+    #[serde(default)]
+    pub home: home::Home,
+    /// the player is in their house
+    #[serde(default)]
+    pub inside: bool,
 }
 
 /// Something the player wants to do.
@@ -264,6 +317,56 @@ pub enum Cmd {
     Pick(Item, u32),
     /// spend this much energy (wild work done elsewhere: a tree in the forest, a rock in the mine)
     Tire(f32),
+    /// buy at a shop
+    Buy { shop: shop::ShopId, item: Item, count: u32 },
+    /// sell a backpack place at a shop
+    Sell { shop: shop::ShopId, slot: usize, count: u32 },
+    /// take on a request from the board
+    Accept(u32),
+    /// bring a villager what they wanted (story step or request)
+    HandIn(Npc),
+    /// the player walked into the village
+    Visit,
+    /// talk to a villager
+    Talk(Npc),
+    /// give a villager what is in the hand
+    Gift(Npc),
+    /// make something
+    Craft(Item),
+    /// take from a wild place: forage, a log, a rock
+    Gather { spot: u32, habitat: wild::Habitat, node: wild::Node },
+    /// take the lift down to this floor of the mine
+    EnterMine(u32),
+    /// the ladder one floor further down
+    Descend,
+    /// back up to the island
+    LeaveMine,
+    /// strike rock number n of this floor
+    MineRock(u32),
+    /// a creature was beaten / bit the player
+    Slay(cave::Foe),
+    Hurt(f32),
+    ChooseTalent(talents::Talent),
+    Build(animals::House),
+    BuyAnimal(animals::Kind),
+    Pet(u32),
+    Collect(u32),
+    FillFeeder,
+    /// the smith makes this tool better
+    Upgrade(Item),
+    /// the smith melts five of this ore (and a coal) into a bar
+    Smelt(Item),
+    EnterHouse,
+    LeaveHouse,
+    /// set down what is in the hand on this cell inside
+    PlaceFurniture(home::Cell),
+    TakeFurniture(home::Cell),
+    TurnFurniture(home::Cell),
+    /// make the house bigger (at the carpenter's)
+    UpgradeHome,
+    /// new wallpaper (wall) or floor, of this style
+    Decorate { wall: bool, style: u8 },
+    Cook(Item),
 }
 
 /// What happened.
@@ -288,6 +391,37 @@ pub enum Ev {
     Fainted,
     Swing(Item),
     Note(String),
+    /// a story step is done: hand it in to them
+    QuestReady(&'static str, Npc),
+    /// a quest was handed in (title, money)
+    QuestDone(&'static str, u64),
+    /// they said this
+    Said(Npc, String),
+    /// a gift was taken (the reply, the taste)
+    Gifted(Npc, Item),
+    Met(Npc),
+    Bought(Stack),
+    Sold(Stack, u64),
+    Crafted(Item),
+    /// a wild place was struck (broken: it gave its things)
+    WildHit { spot: u32, broken: bool },
+    /// now on this floor of the mine (0: back up)
+    Floor(u32),
+    RockHit { i: u32, broken: bool },
+    Hurt(f32),
+    KnockedOut,
+    TalentChosen(talents::Talent),
+    Built(animals::House),
+    NewAnimal(u32),
+    Born(u32),
+    Petted(u32),
+    Upgraded(Item, u8),
+    /// went into the house (true) or out
+    Inside(bool),
+    /// a cell inside changed: now this stands there (None: nothing)
+    Furnished(home::Cell, Option<Item>),
+    HomeUpgraded(u8),
+    Decorated,
 }
 
 /// Why it could not be done (shown to the player).
@@ -330,8 +464,17 @@ impl Game {
             stats: Stats::default(),
             last_sale: 0,
             report_pending: false,
+            bonds: BTreeMap::new(),
+            quests: quests::Quests::default(),
+            wild: wild::Wild::default(),
+            mine: cave::Mine::default(),
+            talents: Vec::new(),
+            ranch: animals::Ranch::default(),
+            home: home::Home::default(),
+            inside: false,
         };
         g.water = g.can_capacity();
+        g.quests.morning(0, Season::Spring, seed);
         g
     }
 
@@ -346,6 +489,10 @@ impl Game {
     }
     pub fn weekday(&self) -> &'static str {
         ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"][(self.day % 7) as usize]
+    }
+    /// 0 = Monday … 6 = Sunday
+    pub fn weekday_n(&self) -> u32 {
+        self.day % 7
     }
     pub fn date_text(&self) -> String {
         format!("{}, {}. {}", self.weekday(), self.day_of_season(), self.season().name())
@@ -364,7 +511,7 @@ impl Game {
     pub fn can_capacity(&self) -> u32 {
         tuning::CAN_CAPACITY[self.tools.can.min(4) as usize]
     }
-    fn rng(&self, salt: u64) -> Rng {
+    pub(crate) fn rng(&self, salt: u64) -> Rng {
         Rng::new(self.seed ^ (self.day as u64).wrapping_mul(0x9E37_79B9) ^ salt.wrapping_mul(0x85EB_CA6B) ^ self.clock as u64)
     }
 
@@ -401,7 +548,34 @@ impl Game {
 
     fn tool_cost(&self, tool: Item, skill: Skill) -> f32 {
         let lvl = self.skills.level(skill) as f32;
-        (tuning::TOOL_ENERGY - lvl * 0.1 - self.tools.of(tool) as f32 * 0.15).max(0.5)
+        let c = (tuning::TOOL_ENERGY - lvl * 0.1 - self.tools.of(tool) as f32 * 0.15).max(0.5);
+        let half = match tool {
+            Item::Hoe | Item::WateringCan => self.has_talent(talents::Talent::Bodenkenner),
+            Item::Pickaxe => self.has_talent(talents::Talent::Sprengmeister),
+            _ => false,
+        };
+        if half { c * 0.5 } else { c }
+    }
+
+    /// What one of these brings when sold (its quality and the player's talents counted).
+    pub fn sell_price(&self, st: &Stack) -> u32 {
+        use talents::Talent::*;
+        let base = st.price() as f32;
+        let cat = st.item.cat();
+        let mut k = 1.0;
+        if cat == Cat::Crop && self.has_talent(Ackerbauer) {
+            k += 0.1;
+        }
+        if cat == Cat::Animal && self.has_talent(Viehwirt) {
+            k += 0.2;
+        }
+        if cat == Cat::Gem && self.has_talent(Juwelier) {
+            k += 0.3;
+        }
+        if cat == Cat::Fish && self.has_talent(Fischhaendler) {
+            k += 0.25;
+        }
+        (base * k).round() as u32
     }
 
     /// Do it, or say why not.
@@ -448,6 +622,7 @@ impl Game {
                     return no("Du bist satt.");
                 }
                 self.inv.take_slot(self.selected, 1);
+                let e = if st.item.cat() == Cat::Forage && self.has_talent(talents::Talent::Kraeuterkunde) { e * 3 / 2 } else { e };
                 self.energy = (self.energy + e as f32).min(self.max_energy);
                 self.health = (self.health + e as f32 * 0.45).min(self.max_health);
                 ev.push(Ev::Ate(st.item, e));
@@ -491,6 +666,7 @@ impl Game {
                 }
                 self.give(Stack::new(item, n), &mut ev);
                 if item.cat() == Cat::Forage {
+                    self.stats.foraged += 1;
                     self.xp(Skill::Foraging, 7, &mut ev);
                 }
             }
@@ -499,7 +675,51 @@ impl Game {
             }
             Cmd::Harvest(t) => self.harvest(t, &mut ev)?,
             Cmd::UseOn(t) => self.use_on(t, &mut ev)?,
+            Cmd::Buy { shop, item, count } => self.buy(shop, item, count, &mut ev)?,
+            Cmd::Sell { shop, slot, count } => self.sell(shop, slot, count, &mut ev)?,
+            Cmd::Accept(id) => self.accept(id)?,
+            Cmd::HandIn(n) => self.hand_in(n, &mut ev)?,
+            Cmd::Visit => {
+                if self.stats.visited_village {
+                    return Ok(ev);
+                }
+                self.stats.visited_village = true;
+            }
+            Cmd::Talk(n) => self.talk(n, &mut ev),
+            Cmd::Gift(n) => self.gift(n, &mut ev)?,
+            Cmd::Craft(it) => self.craft(it, &mut ev)?,
+            Cmd::EnterMine(f) => self.enter_mine(f, &mut ev)?,
+            Cmd::Descend => self.descend(&mut ev)?,
+            Cmd::LeaveMine => self.leave_mine(&mut ev),
+            Cmd::MineRock(i) => self.mine_rock(i, &mut ev)?,
+            Cmd::Slay(f) => self.slay(f, &mut ev),
+            Cmd::Hurt(d) => self.hurt(d, &mut ev),
+            Cmd::ChooseTalent(t) => self.choose_talent(t, &mut ev)?,
+            Cmd::Build(h) => self.build_house(h, &mut ev)?,
+            Cmd::BuyAnimal(k) => self.buy_animal(k, &mut ev)?,
+            Cmd::Pet(id) => self.pet(id, &mut ev)?,
+            Cmd::Collect(id) => self.collect(id, &mut ev)?,
+            Cmd::FillFeeder => self.fill_feeder(&mut ev)?,
+            Cmd::Upgrade(t) => self.upgrade(t, &mut ev)?,
+            Cmd::Smelt(ore) => self.smelt(ore, &mut ev)?,
+            Cmd::EnterHouse => self.enter_house(&mut ev)?,
+            Cmd::LeaveHouse => self.leave_house(&mut ev),
+            Cmd::PlaceFurniture(c) => self.place_furniture(c, &mut ev)?,
+            Cmd::TakeFurniture(c) => self.take_furniture(c, &mut ev)?,
+            Cmd::TurnFurniture(c) => self.turn_furniture(c, &mut ev)?,
+            Cmd::UpgradeHome => self.upgrade_home(&mut ev)?,
+            Cmd::Decorate { wall, style } => self.decorate(wall, style, &mut ev)?,
+            Cmd::Cook(it) => self.cook(it, &mut ev)?,
+            Cmd::Gather { spot, habitat, node } => {
+                let before = self.inv.count(Item::Stone);
+                self.gather(spot, habitat, node, &mut ev)?;
+                if node == wild::Node::Forage && ev.iter().any(|e| matches!(e, Ev::WildHit { broken: true, .. })) {
+                    self.stats.foraged += 1;
+                }
+                self.stats.stone += self.inv.count(Item::Stone).saturating_sub(before);
+            }
         }
+        self.check_story(&mut ev);
         Ok(ev)
     }
 
@@ -512,6 +732,7 @@ impl Game {
                 }
                 self.farm.objs.remove(&t);
                 self.give(Stack::new(item, 1), ev);
+                self.stats.foraged += 1;
                 self.xp(Skill::Foraging, 7, ev);
                 return Ok(());
             }
@@ -525,7 +746,7 @@ impl Game {
             let mut r = self.rng(t.0 as u64 * 977 + t.1 as u64);
             let lvl = self.skills.level(Skill::Farming) as f32;
             let fert = self.farm.soil.get(&t).is_some_and(|s| s.fert);
-            let gold = 0.02 + lvl * 0.012 + if fert { 0.08 } else { 0.0 };
+            let gold = 0.02 + lvl * 0.012 + if fert { 0.08 } else { 0.0 } + if self.has_talent(talents::Talent::Gaertnermeister) { 0.1 } else { 0.0 };
             let silver = 0.1 + lvl * 0.03 + if fert { 0.15 } else { 0.0 };
             let x = r.f();
             if x < gold {
@@ -720,7 +941,8 @@ impl Game {
             Obj::Stump(_) => vec![Stack::new(Item::Hardwood, 2), Stack::new(Item::Wood, 2)],
             Obj::Boulder(_) => vec![Stack::new(Item::Stone, 10), Stack::new(Item::Coal, r.int(0, 1) as u32)],
             Obj::Tree(_, _) => {
-                let mut v = vec![Stack::new(Item::Wood, 10 + r.int(0, 4) as u32), Stack::new(Item::Sap, 1 + r.int(0, 2) as u32)];
+                let more = if self.has_talent(talents::Talent::Holzfaeller) { 4 } else { 0 };
+                let mut v = vec![Stack::new(Item::Wood, 10 + more + r.int(0, 4) as u32), Stack::new(Item::Sap, 1 + r.int(0, 2) as u32)];
                 if r.chance(0.5) {
                     v.push(Stack::new(Item::Hardwood, 1));
                 }
@@ -732,6 +954,12 @@ impl Game {
             Obj::Placed(i) => vec![Stack::new(i, 1)],
         };
         for d in drops.into_iter().filter(|d| d.count > 0) {
+            if d.item == Item::Stone {
+                self.stats.stone += d.count;
+            }
+            if d.item.cat() == Cat::Forage {
+                self.stats.foraged += 1;
+            }
             self.give(d, ev);
         }
         let xp = match obj {
@@ -746,8 +974,10 @@ impl Game {
 
     /// The night: the bin is sold, the fields grow, the weather turns, a new morning.
     fn end_day(&mut self, ev: &mut Vec<Ev>, fainted: bool) {
+        // (one wakes in bed)
+        self.inside = true;
         // sell what is in the bin
-        let sale: u64 = self.bin.iter().map(|s| s.price() as u64 * s.count as u64).sum();
+        let sale: u64 = self.bin.iter().map(|s| self.sell_price(s) as u64 * s.count as u64).sum();
         self.stats.shipped += self.bin.iter().map(|s| s.count).sum::<u32>();
         self.bin.clear();
         self.money += sale;
@@ -803,6 +1033,16 @@ impl Game {
         self.health = self.max_health;
         self.water = self.water.max(0);
         self.report_pending = true;
+        // the village's new day
+        if self.day % 7 == 0 {
+            for b in self.bonds.values_mut() {
+                b.week_gifts = 0;
+            }
+        }
+        self.wild.morning();
+        self.quests.morning(self.day, season, self.seed);
+        self.mine.floor = 0;
+        self.animals_night(ev);
     }
 }
 

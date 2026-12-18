@@ -57,6 +57,21 @@ pub enum Near {
     Door,
     Water,
     Crop(Tile),
+    Npc(crate::game::village::Npc),
+    Board,
+    Wild(crate::wildview::WildSpot),
+    Cave(crate::below::CaveNear),
+    MineDoor,
+    Ranch(crate::ranchview::RanchNear),
+    House(crate::houseview::HouseNear),
+}
+
+/// What other parts of the world found within reach of the player this frame (people, the notice board).
+#[derive(Resource, Default, Clone, Copy)]
+pub struct Reach {
+    pub npc: Option<crate::game::village::Npc>,
+    pub board: bool,
+    pub mine_door: bool,
 }
 
 pub fn player_pos(q: &Query<&Transform, With<Player>>) -> Option<Vec2> {
@@ -64,7 +79,7 @@ pub fn player_pos(q: &Query<&Transform, With<Player>>) -> Option<Vec2> {
 }
 
 pub fn spawn_player(mut commands: Commands, server: Res<AssetServer>, fa: Res<FigureAssets>, terrain: Res<Terrain>, game: Res<Game>, mut meshes: ResMut<Assets<Mesh>>, mut mats: ResMut<Assets<StandardMaterial>>) {
-    let p = WAKE_POS;
+    let p = crate::houseview::wake_spot(&game).unwrap_or(WAKE_POS);
     let h = ground_height(&terrain, p.x, p.y);
     let (model, _, parts) = PLAYER_LOOKS[(game.look as usize).min(PLAYER_LOOKS.len() - 1)];
     let root = commands
@@ -223,8 +238,11 @@ fn follow_camera(time: Res<Time<Real>>, controls: Res<Controls>, crowns: Option<
     }
     let target = ptf.translation + Vec3::Y * 1.1;
     c.focus = c.focus.lerp(target, (dt * 9.0).min(1.0));
-    let dir = Vec3::new(c.yaw.sin() * c.pitch.cos(), c.pitch.sin(), c.yaw.cos() * c.pitch.cos());
-    let mut d = c.dist;
+    // (below the earth and indoors: steeper and nearer, to look over the walls)
+    let closed = c.focus.x > UNDER_X - 400.0;
+    let pitch = if closed { c.pitch.max(1.0) } else { c.pitch };
+    let dir = Vec3::new(c.yaw.sin() * pitch.cos(), pitch.sin(), c.yaw.cos() * pitch.cos());
+    let mut d = if closed { c.dist.min(13.0) } else { c.dist };
     let mut eye = c.focus + dir * d;
     // (pulled in before a house's wall, and kept above the ground)
     if let Some(cr) = &crowns {
@@ -241,7 +259,29 @@ fn follow_camera(time: Res<Time<Real>>, controls: Res<Controls>, crowns: Option<
 }
 
 /// What is near enough to act on with A.
-pub fn near_thing(game: &Game, terrain: &Terrain, pos: Vec2, facing: Vec2) -> Option<Near> {
+#[allow(clippy::too_many_arguments)]
+pub fn near_thing(game: &Game, terrain: &Terrain, reach: &Reach, wild: &crate::wildview::WildShown, cave: &crate::below::Shown, ranch: &crate::ranchview::RanchShown, pos: Vec2, facing: Vec2) -> Option<Near> {
+    if game.mine.floor > 0 {
+        return crate::below::cave_near(cave, game, pos, facing).map(Near::Cave);
+    }
+    if game.inside {
+        return crate::houseview::house_near(game, pos, facing).map(Near::House);
+    }
+    if reach.mine_door {
+        return Some(Near::MineDoor);
+    }
+    if let Some(n) = reach.npc {
+        return Some(Near::Npc(n));
+    }
+    if reach.board {
+        return Some(Near::Board);
+    }
+    if let Some(r) = crate::ranchview::ranch_near(ranch, game, pos, facing) {
+        return Some(Near::Ranch(r));
+    }
+    if let Some(w) = crate::wildview::wild_ahead(wild, pos, facing) {
+        return Some(Near::Wild(w));
+    }
     let ahead = farm::tile_ahead(pos, facing);
     if game.farm.soil.get(&ahead).and_then(|s| s.crop).is_some_and(|c| c.ripe()) || matches!(game.farm.objs.get(&ahead), Some(farm::Obj::Forage(_))) {
         return Some(Near::Crop(ahead));
@@ -274,6 +314,10 @@ fn act(
     mut next: ResMut<NextState<PlayState>>,
     mut prompt: ResMut<Prompt>,
     mut open: ResMut<crate::ui::OpenPanel>,
+    reach: Res<Reach>,
+    wild: Res<crate::wildview::WildShown>,
+    cave: Res<crate::below::Shown>,
+    ranch: Res<crate::ranchview::RanchShown>,
 ) {
     let Ok((tf, mv)) = q.single_mut() else { return };
     let pos = flat(tf.translation);
@@ -288,26 +332,71 @@ fn act(
     if controls.just_pressed(Btn::LB) && controls.move_axis.length() < 0.1 {
         cmds.write(PlayerCommand(Cmd::Select((game.selected + crate::game::HOTBAR - 1) % crate::game::HOTBAR)));
     }
-    let near = near_thing(&game, &terrain, pos, facing);
+    let near = near_thing(&game, &terrain, &reach, &wild, &cave, &ranch, pos, facing);
+    use crate::below::CaveNear;
+    let cave_rock = match near {
+        Some(Near::Cave(CaveNear::Rock(i))) => Some(i),
+        _ => None,
+    };
+    use crate::game::wild::Node;
+    let wild_tool = match near {
+        Some(Near::Wild(w)) if w.node != Node::Forage => Some(w),
+        _ => None,
+    };
     let hand = game.in_hand().map(|s| s.item);
     let ahead = farm::tile_ahead(pos, facing);
     // what the buttons would do
     let mut p = Prompt::default();
     p.a = near.map(|n| match n {
         Near::Bin => "Versandkiste".to_string(),
-        Near::Door => "Schlafen".to_string(),
+        Near::Door => "Hineingehen".to_string(),
         Near::Water if hand == Some(Item::WateringCan) => "Auffüllen".to_string(),
         Near::Water => "Wasser".to_string(),
         Near::Crop(_) => "Ernten".to_string(),
+        Near::Npc(n) => format!("Mit {} reden", n.name()),
+        Near::Board => "Aushang lesen".to_string(),
+        Near::Cave(CaveNear::Down) => "Leiter hinab".to_string(),
+        Near::Cave(CaveNear::Up) => "Nach oben".to_string(),
+        Near::Cave(CaveNear::Rock(_)) => "Stein (Spitzhacke)".to_string(),
+        Near::MineDoor => "Aufzug".to_string(),
+        Near::House(h) => {
+            use crate::houseview::HouseNear as H;
+            match h {
+                H::Door => "Hinausgehen".to_string(),
+                H::Bed => "Schlafen".to_string(),
+                H::Kitchen => "Kochen".to_string(),
+                H::Furniture(_) => "Aufheben".to_string(),
+                H::Free(_) => String::new(),
+            }
+        }
+        Near::Ranch(crate::ranchview::RanchNear::Feeder) => format!("Heu einfüllen ({})", game.ranch.hay),
+        Near::Ranch(crate::ranchview::RanchNear::Animal(id)) => match game.ranch.animals.iter().find(|a| a.id == id) {
+            Some(a) if a.ready.is_some() => format!("{} nehmen", a.kind.def().product.name()),
+            Some(a) if !a.petted => format!("{} streicheln", a.name),
+            Some(a) => format!("{} ({} ♥)", a.name, a.hearts()),
+            None => "Tier".to_string(),
+        },
+        Near::Wild(w) => match w.node {
+            Node::Forage => "Aufheben".to_string(),
+            Node::Log => "Holz (Axt)".to_string(),
+            _ => "Stein (Spitzhacke)".to_string(),
+        },
     });
+    if wild_tool.is_some() || cave_rock.is_some() || p.a.as_deref() == Some("") {
+        p.a = None;
+    }
     if near == Some(Near::Water) && hand != Some(Item::WateringCan) {
         p.a = None;
     }
     p.x = hand.map(|h| match h {
         Item::Hoe => "Hacken".into(),
         Item::WateringCan => format!("Gießen ({}/{})", game.water, game.can_capacity()),
+        Item::Axe if wild_tool.is_some_and(|w| w.node == Node::Log) => "Holz hacken".into(),
         Item::Axe => "Hacken (Holz)".into(),
         Item::Pickaxe => "Zerschlagen".into(),
+        Item::Sword if game.mine.floor > 0 => "Schlagen".into(),
+        _ if game.mine.floor > 0 => String::new(),
+        _ if wild_tool.is_some() => "Abbauen".into(),
         Item::Scythe => "Mähen".into(),
         Item::Sword => "Schlagen".into(),
         i if i.crop().is_some() => "Säen".into(),
@@ -315,6 +404,21 @@ fn act(
         i => format!("{} benutzen", i.name()),
     });
     p.y = hand.filter(|h| h.edible()).map(|_| "Essen".into());
+    if p.x.as_deref() == Some("") || (game.mine.floor > 0 && hand == Some(Item::Pickaxe) && cave_rock.is_none()) {
+        p.x = None;
+    }
+    if game.inside {
+        use crate::houseview::HouseNear as H;
+        let furn = hand.is_some_and(|h| h.cat() == crate::game::items::Cat::Furniture);
+        p.x = match near {
+            Some(Near::House(H::Free(_))) if furn => Some("Aufstellen".into()),
+            _ if hand.is_some_and(|h| h.edible()) => Some("Essen".into()),
+            _ => None,
+        };
+        if let Some(Near::House(H::Furniture(_))) = near {
+            p.y = Some("Drehen".into());
+        }
+    }
     if *prompt != p {
         *prompt = p;
     }
@@ -338,11 +442,61 @@ fn act(
                 next.set(PlayState::Shop);
             }
             Some(Near::Door) => {
-                *open = crate::ui::OpenPanel::Sleep;
-                next.set(PlayState::Confirm);
+                cmds.write(PlayerCommand(Cmd::EnterHouse));
+            }
+            Some(Near::House(h)) => {
+                use crate::houseview::HouseNear as H;
+                match h {
+                    H::Door => {
+                        cmds.write(PlayerCommand(Cmd::LeaveHouse));
+                    }
+                    H::Bed => {
+                        *open = crate::ui::OpenPanel::Sleep;
+                        next.set(PlayState::Confirm);
+                    }
+                    H::Kitchen => {
+                        *open = crate::ui::OpenPanel::Cook;
+                        next.set(PlayState::Dialogue);
+                    }
+                    H::Furniture(c) => {
+                        cmds.write(PlayerCommand(Cmd::TakeFurniture(c)));
+                    }
+                    H::Free(_) => {}
+                }
             }
             Some(Near::Water) if hand == Some(Item::WateringCan) => {
                 cmds.write(PlayerCommand(Cmd::Refill));
+            }
+            Some(Near::Npc(n)) => {
+                *open = crate::ui::OpenPanel::Talk(n);
+                next.set(PlayState::Dialogue);
+            }
+            Some(Near::Board) => {
+                *open = crate::ui::OpenPanel::Board;
+                next.set(PlayState::Dialogue);
+            }
+            Some(Near::Cave(CaveNear::Down)) => {
+                cmds.write(PlayerCommand(Cmd::Descend));
+            }
+            Some(Near::Cave(CaveNear::Up)) => {
+                cmds.write(PlayerCommand(Cmd::LeaveMine));
+            }
+            Some(Near::Ranch(crate::ranchview::RanchNear::Feeder)) => {
+                cmds.write(PlayerCommand(Cmd::FillFeeder));
+            }
+            Some(Near::Ranch(crate::ranchview::RanchNear::Animal(id))) => {
+                if game.ranch.animals.iter().any(|a| a.id == id && a.ready.is_some()) {
+                    cmds.write(PlayerCommand(Cmd::Collect(id)));
+                } else {
+                    cmds.write(PlayerCommand(Cmd::Pet(id)));
+                }
+            }
+            Some(Near::MineDoor) => {
+                *open = crate::ui::OpenPanel::Lift;
+                next.set(PlayState::Dialogue);
+            }
+            Some(Near::Wild(w)) if w.node == Node::Forage => {
+                cmds.write(PlayerCommand(Cmd::Gather { spot: w.id, habitat: w.habitat, node: w.node }));
             }
             _ => {}
         }
@@ -352,6 +506,25 @@ fn act(
         match hand {
             Some(Item::WateringCan) if near == Some(Near::Water) => {
                 cmds.write(PlayerCommand(Cmd::Refill));
+            }
+            Some(Item::Pickaxe) if cave_rock.is_some() => {
+                cmds.write(PlayerCommand(Cmd::MineRock(cave_rock.expect("rock"))));
+            }
+            Some(_) if game.mine.floor > 0 => {
+                // (below the earth there is no field to work)
+            }
+            Some(h) if game.inside => match near {
+                Some(Near::House(crate::houseview::HouseNear::Free(c))) if h.cat() == crate::game::items::Cat::Furniture => {
+                    cmds.write(PlayerCommand(Cmd::PlaceFurniture(c)));
+                }
+                _ if h.edible() => {
+                    cmds.write(PlayerCommand(Cmd::Eat));
+                }
+                _ => {}
+            },
+            Some(Item::Axe | Item::Pickaxe) if wild_tool.is_some() => {
+                let w = wild_tool.expect("wild");
+                cmds.write(PlayerCommand(Cmd::Gather { spot: w.id, habitat: w.habitat, node: w.node }));
             }
             Some(h) if h.edible() && !farm::on_farm(ahead) => {
                 cmds.write(PlayerCommand(Cmd::Eat));
@@ -364,7 +537,9 @@ fn act(
     }
     if controls.just_pressed(Btn::Y) {
         controls.consume(Btn::Y);
-        if hand.is_some_and(|h| h.edible()) {
+        if let Some(Near::House(crate::houseview::HouseNear::Furniture(c))) = near {
+            cmds.write(PlayerCommand(Cmd::TurnFurniture(c)));
+        } else if hand.is_some_and(|h| h.edible()) {
             cmds.write(PlayerCommand(Cmd::Eat));
         }
     }
@@ -385,7 +560,11 @@ fn react(mut events: MessageReader<GameEvent>, game: Res<Game>, mut q: Query<(&m
                 anim.rate = 1.35;
                 mv.busy = 0.42;
             }
-            Ev::Planted(..) | Ev::Harvested(..) | Ev::Refilled => {
+            Ev::Hurt(_) => {
+                anim.trigger(Anim::Hit);
+                anim.rate = 1.4;
+            }
+            Ev::Planted(..) | Ev::Harvested(..) | Ev::Refilled | Ev::Gifted(..) => {
                 anim.trigger(Anim::Interact);
                 anim.rate = 1.5;
                 mv.busy = 0.3;
@@ -408,7 +587,7 @@ fn place_cursor(game: Res<Game>, terrain: Res<Terrain>, q: Query<(&Transform, &M
     let Ok((tf, mv)) = q.single() else { return };
     let Ok((mut ctf, mut vis)) = cur.single_mut() else { return };
     let t = farm::tile_ahead(flat(tf.translation), mv.facing);
-    let show = farm::on_farm(t) && game.in_hand().is_some_and(|s| s.item.is_tool() || s.item.crop().is_some() || s.item.cat() == crate::game::items::Cat::Machine || s.item == Item::Fertilizer);
+    let show = game.mine.floor == 0 && !game.inside && farm::on_farm(t) && game.in_hand().is_some_and(|s| s.item.is_tool() || s.item.crop().is_some() || s.item.cat() == crate::game::items::Cat::Machine || s.item == Item::Fertilizer);
     *vis = if show { Visibility::Inherited } else { Visibility::Hidden };
     if show {
         let c = farm::world_of(t);
@@ -417,9 +596,10 @@ fn place_cursor(game: Res<Game>, terrain: Res<Terrain>, q: Query<(&Transform, &M
 }
 
 /// Back at the house in the morning.
-pub fn wake_up(terrain: &Terrain, q: &mut Query<(&mut Transform, &mut Mover), With<Player>>) {
+pub fn wake_up(terrain: &Terrain, game: &Game, q: &mut Query<(&mut Transform, &mut Mover), With<Player>>) {
     if let Ok((mut tf, mut mv)) = q.single_mut() {
-        tf.translation = Vec3::new(WAKE_POS.x, ground_height(terrain, WAKE_POS.x, WAKE_POS.y), WAKE_POS.y);
+        let p = crate::houseview::wake_spot(game).unwrap_or(WAKE_POS);
+        tf.translation = Vec3::new(p.x, ground_height(terrain, p.x, p.y), p.y);
         mv.facing = Vec2::Y;
         mv.vel = Vec2::ZERO;
     }
@@ -443,6 +623,7 @@ pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Prompt>()
+            .init_resource::<Reach>()
             .add_systems(OnEnter(AppState::Playing), spawn_player)
             .add_systems(Update, (move_player.run_if(in_world), act.run_if(in_world), react, place_cursor, follow_camera, track_zone).chain().in_set(PlayerSet).run_if(in_state(AppState::Playing)));
     }

@@ -10,6 +10,7 @@ pub mod farmview;
 pub mod game;
 pub mod input;
 pub mod models;
+pub mod npcview;
 pub mod pacing;
 pub mod paint;
 pub mod platform;
@@ -23,6 +24,9 @@ pub mod states;
 pub mod touch;
 pub mod ui;
 pub mod util;
+pub mod houseview;
+pub mod ranchview;
+pub mod wildview;
 pub mod world;
 
 use bevy::asset::AssetMetaCheck;
@@ -116,7 +120,7 @@ pub fn main() {
             render_scale::RenderScalePlugin,
             models::ModelsPlugin,
         ))
-        .add_plugins((session::SessionPlugin, player::PlayerPlugin, farmview::FarmViewPlugin, audio::AudioPlugin, ui::UiPlugin, devtools::DevPlugin))
+        .add_plugins((session::SessionPlugin, player::PlayerPlugin, farmview::FarmViewPlugin, npcview::NpcViewPlugin, wildview::WildViewPlugin, below::BelowPlugin, ranchview::RanchViewPlugin, houseview::HouseViewPlugin, audio::AudioPlugin, ui::UiPlugin, devtools::DevPlugin))
         .add_systems(Update, (apply_camera_quality, crashlog::notice_toast.run_if(in_state(states::AppState::Playing))));
     app.add_systems(Last, crashlog::track_run);
     app.add_systems(Update, (crashlog::show_live, crashlog::path_fallback));

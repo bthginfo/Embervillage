@@ -71,6 +71,9 @@ impl Terrain {
 
     pub fn zone(&self, x: f32, z: f32) -> ZoneId {
         if x > UNDER_X - 400.0 {
+            if crate::houseview::in_room(bevy::math::Vec2::new(x, z)) {
+                return ZoneId::Indoor;
+            }
             return ZoneId::Under;
         }
         let (gx, gz) = Self::grid_coords(x, z);
@@ -374,7 +377,7 @@ fn land_kind(p: Vec2, h: f32, ny: f32, zs: &ZoneSample, road_d: f32, n: &crate::
     // the village square, trodden bare in its middle
     path = path.max(0.75 * smoothstep(26.0, 14.0, p.distance(SQUARE) + 3.0 * n.noise(x * 0.3, z * 0.3)));
     // the farmyard before the house
-    path = path.max(0.7 * smoothstep(9.0, 4.0, p.distance(HOUSE_DOOR + Vec2::new(0.0, 3.0)) + 1.5 * n.noise(x * 0.5, z * 0.5)));
+    path = path.max(0.6 * smoothstep(6.5, 2.5, p.distance(HOUSE_DOOR + Vec2::new(0.0, 2.0)) + 1.5 * n.noise(x * 0.5, z * 0.5)));
     for g in GATES {
         path = path.max(0.7 * smoothstep(9.0, 3.6, p.distance(g.pos) + 2.0 * n.noise(x * 0.4, z * 0.4)));
     }

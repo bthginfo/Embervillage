@@ -317,8 +317,11 @@ fn touch_visuals(
     mut btns: Query<(Entity, &mut UiTransform), With<TouchBtn>>,
     windows: Query<&Window, With<PrimaryWindow>>,
     ui_scale: Res<UiScale>,
+    controls: Res<Controls>,
 ) {
     let Ok(window) = windows.single() else { return };
+    // (with a controller or keyboard the resting stick is not shown)
+    let shown = controls.device == Device::Touch || crate::platform::is_phone();
     let k = 1.0 / ui_scale.0;
     // (when no finger is down, the stick rests faintly where a left thumb would find it)
     let rest = Vec2::new(window.width() * 0.13, window.height() * 0.74);
@@ -328,14 +331,22 @@ fn touch_visuals(
     };
     let r = STICK_RADIUS;
     for (mut n, mut bg) in &mut base {
+        let d = if active || shown { Display::Flex } else { Display::None };
+        if n.display != d {
+            n.display = d;
+        }
         n.left = px((origin.x - r) * k);
         n.top = px((origin.y - r) * k);
-        bg.0 = Color::srgba(0.05, 0.04, 0.12, if active { 0.38 } else { 0.18 });
+        bg.0 = Color::srgba(0.05, 0.04, 0.12, if active { 0.38 } else if shown { 0.18 } else { 0.0 });
     }
     for (mut n, mut bg) in &mut knob {
+        let d = if active || shown { Display::Flex } else { Display::None };
+        if n.display != d {
+            n.display = d;
+        }
         n.left = px((finger.x - 26.0) * k);
         n.top = px((finger.y - 26.0) * k);
-        bg.0 = Color::srgba(0.98, 0.9, 0.72, if active { 0.75 } else { 0.3 });
+        bg.0 = Color::srgba(0.98, 0.9, 0.72, if active { 0.75 } else if shown { 0.3 } else { 0.0 });
     }
     for (e, mut tf) in &mut btns {
         let s = if st.held.contains(&e) { 0.9 } else { 1.0 };

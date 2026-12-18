@@ -4,6 +4,7 @@ pub mod hud;
 pub mod icons;
 pub mod menu;
 pub mod panels;
+pub mod talk;
 pub mod theme;
 pub mod title;
 
@@ -51,6 +52,16 @@ pub enum OpenPanel {
     Bin,
     /// "go to bed?"
     Sleep,
+    /// talking with someone
+    Talk(crate::game::village::Npc),
+    /// at a shop's counter
+    Shop(crate::game::shop::ShopId),
+    /// the notice board on the square
+    Board,
+    /// the mine's lift: which floor?
+    Lift,
+    /// cooking in the kitchen
+    Cook,
 }
 
 /// The whole screen going dark and light again.
@@ -296,7 +307,7 @@ impl Plugin for UiPlugin {
             .add_systems(Startup, (spawn_fade, spawn_toast_roots))
             .add_systems(Update, (update_fade, fit_panels, show_toasts.run_if(resource_exists::<GameAssets>), age_toasts).chain())
             .add_systems(OnExit(crate::states::AppState::Playing), clear_toasts)
-            .add_plugins((hud::HudPlugin, menu::MenuPlugin, panels::PanelsPlugin, title::TitlePlugin));
+            .add_plugins((hud::HudPlugin, menu::MenuPlugin, panels::PanelsPlugin, talk::TalkPlugin, title::TitlePlugin));
     }
 }
 

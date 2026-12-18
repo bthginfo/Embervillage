@@ -15,6 +15,10 @@ Embervillage verwendet ausschließlich frei nutzbare Inhalte Dritter (CC0, MIT, 
 ## Tiere (CC BY 4.0)
 Modelle von Polyfork (https://polyfork.dev), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Geändert: umbenannt, im Spiel skaliert und eingefärbt, nicht verwendete Bewegungen entfernt.
 - Sheep, Saddled Horse, Deer, Fox, Crow, Owl, Bat, Beelzebufo Giant Frog, Tarantula, Leopard Slug, Thorn Boar, Wolf, Stag Beetle, Firefly – jeweils „<Name> by Polyfork (https://polyfork.dev/asset/<id>), CC BY 4.0“.
+- Hof-Tiere und Hühnerstall (`assets/models/farm/`):
+  - „Chicken by Polyfork (https://polyfork.dev/asset/chicken-base), CC BY 4.0“ – die Hühner.
+  - „Cow by Polyfork (https://polyfork.dev/asset/cow-base), CC BY 4.0“ – die Kühe.
+  - „Chicken Coop by Polyfork (https://polyfork.dev/asset/chicken-coop-371f97), CC BY 4.0“ – der Hühnerstall.
 
 Gelände, Pflanzen auf dem Feld, Felsen, Bäume, Gegenstand-Symbole und die Oberfläche werden zur Laufzeit erzeugt.
 

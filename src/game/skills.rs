@@ -26,7 +26,7 @@ impl Skill {
             Skill::Fishing => "Angeln",
         }
     }
-    fn idx(self) -> usize {
+    pub fn idx(self) -> usize {
         Skill::ALL.iter().position(|s| *s == self).unwrap_or(0)
     }
 }

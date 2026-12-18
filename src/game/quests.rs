@@ -1,0 +1,324 @@
+//! Things to do for others: the story of the first weeks (one step after the other, each shown in the journal), and
+//! the requests on the board by the well (new ones every morning, a few days to bring them).
+
+use super::crops::Season;
+use super::items::{Cat, Item, Stack};
+use super::skills::Skill;
+use super::village::Npc;
+use super::{no, Ev, Game, No};
+use crate::util::Rng;
+use serde::{Deserialize, Serialize};
+
+/// A step of the story: what to do, how far the player is, what it gives.
+pub struct StoryStep {
+    pub title: &'static str,
+    pub text: &'static str,
+    pub giver: Npc,
+    pub goal: Goal,
+    pub money: u64,
+    pub items: &'static [(Item, u32)],
+}
+
+/// What a story step asks for, counted from the game's own numbers.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Goal {
+    VisitVillage,
+    MeetPeople(u32),
+    Harvest(u32),
+    Ship(u32),
+    Craft(u32),
+    Forage(u32),
+    Gather(Item, u32),
+    Earn(u64),
+    Requests(u32),
+    Friends(u32),
+}
+
+pub const STORY: &[StoryStep] = &[
+    StoryStep {
+        title: "Ankommen",
+        text: "Der Bürgermeister hat dir einen Zettel an die Tür geheftet: „Kommen Sie doch ins Dorf, wenn Sie sich eingerichtet haben!“ Folge dem Weg nach Osten bis Glimmbach.",
+        giver: Npc::Albrecht,
+        goal: Goal::VisitVillage,
+        money: 100,
+        items: &[(Item::PotatoSeeds, 5)],
+    },
+    StoryStep {
+        title: "Neue Nachbarn",
+        text: "Stell dich den Leuten im Dorf vor. Sprich mit fünf Bewohnern.",
+        giver: Npc::Albrecht,
+        goal: Goal::MeetPeople(5),
+        money: 150,
+        items: &[(Item::Bread, 2)],
+    },
+    StoryStep {
+        title: "Die erste Ernte",
+        text: "Hacken, säen, jeden Tag gießen – und dann ernten. Ernte zehn Feldfrüchte.",
+        giver: Npc::Hanne,
+        goal: Goal::Harvest(10),
+        money: 200,
+        items: &[(Item::Fertilizer, 10)],
+    },
+    StoryStep {
+        title: "Ab in die Kiste",
+        text: "Leg deine Ernte in die Versandkiste vor dem Haus oder verkauf sie im Dorf. Verkaufe 25 Dinge.",
+        giver: Npc::Hanne,
+        goal: Goal::Ship(25),
+        money: 250,
+        items: &[],
+    },
+    StoryStep {
+        title: "Was die Insel schenkt",
+        text: "Selma meint, die Insel ist voller Schätze. Sammle zwölf wilde Dinge: Beeren, Kräuter, Pilze, Muscheln.",
+        giver: Npc::Selma,
+        goal: Goal::Forage(12),
+        money: 200,
+        items: &[(Item::Tea, 3)],
+    },
+    StoryStep {
+        title: "Selbst gemacht",
+        text: "Greta zeigt dir, wie man aus Holz und Stein Nützliches baut. Bastle zwei Dinge (Menü → Handwerk).",
+        giver: Npc::Greta,
+        goal: Goal::Craft(2),
+        money: 150,
+        items: &[(Item::Wood, 50)],
+    },
+    StoryStep {
+        title: "Stein auf Stein",
+        text: "Bruno braucht Leute, die zupacken können. Sammle 60 Steine – auf dem Hof oder draußen an den Felsen.",
+        giver: Npc::Bruno,
+        goal: Goal::Gather(Item::Stone, 60),
+        money: 300,
+        items: &[(Item::Coal, 5)],
+    },
+    StoryStep {
+        title: "Eine helfende Hand",
+        text: "Am Brunnen hängt der Aushang. Erfülle drei Bitten der Dorfbewohner.",
+        giver: Npc::Albrecht,
+        goal: Goal::Requests(3),
+        money: 400,
+        items: &[],
+    },
+    StoryStep {
+        title: "Freundschaften",
+        text: "Glimmbach ist ein Dorf, in dem man sich kennt. Werde mit drei Bewohnern gut Freund (zwei Herzen).",
+        giver: Npc::Albrecht,
+        goal: Goal::Friends(3),
+        money: 500,
+        items: &[(Item::Sprinkler, 2)],
+    },
+    StoryStep {
+        title: "Ein Hof mit Zukunft",
+        text: "Zeig dem Dorf, dass der alte Hof wieder lebt: Verdiene insgesamt 5.000 Taler.",
+        giver: Npc::Albrecht,
+        goal: Goal::Earn(5000),
+        money: 1000,
+        items: &[],
+    },
+];
+
+/// A request on the board.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Request {
+    pub id: u32,
+    pub giver: Npc,
+    pub item: Item,
+    pub count: u32,
+    pub reward: u64,
+    /// the last day to bring it
+    pub until: u32,
+    pub accepted: bool,
+}
+
+impl Request {
+    pub fn text(&self) -> String {
+        format!("{} sucht {}× {}", self.giver.name(), self.count, self.item.name())
+    }
+}
+
+/// Everything about quests in the save.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, Default)]
+pub struct Quests {
+    /// the story step being worked on (STORY.len(): all done)
+    pub story: usize,
+    /// the step is done and waits to be handed in to its giver
+    #[serde(default)]
+    pub story_ready: bool,
+    pub board: Vec<Request>,
+    pub next_id: u32,
+    pub requests_done: u32,
+}
+
+pub const BOARD_MAX: usize = 4;
+pub const ACTIVE_MAX: usize = 3;
+
+/// What villagers may ask for in a season (only what can be had then).
+fn wanted(season: Season) -> &'static [(Item, u32, u32)] {
+    match season {
+        Season::Spring => &[(Item::Turnip, 3, 8), (Item::Potato, 2, 5), (Item::Strawberry, 2, 4), (Item::WildGarlic, 2, 4), (Item::Dandelion, 2, 5), (Item::Wood, 20, 40), (Item::Stone, 15, 30), (Item::Fiber, 10, 20), (Item::Cauliflower, 1, 2)],
+        Season::Summer => &[(Item::Tomato, 3, 6), (Item::Blueberry, 4, 8), (Item::Corn, 2, 5), (Item::Melon, 1, 2), (Item::Raspberry, 3, 6), (Item::Chamomile, 2, 4), (Item::Wood, 20, 40), (Item::Seashell, 2, 4), (Item::Wheat, 5, 10)],
+        Season::Autumn => &[(Item::Pumpkin, 1, 2), (Item::Eggplant, 3, 6), (Item::Beet, 2, 5), (Item::Grape, 3, 6), (Item::Blackberry, 4, 8), (Item::Hazelnut, 2, 5), (Item::Porcini, 1, 3), (Item::Hardwood, 2, 5), (Item::Stone, 20, 40)],
+        Season::Winter => &[(Item::Kale, 2, 4), (Item::SnowRoot, 2, 4), (Item::WinterRoot, 1, 3), (Item::CrystalFruit, 1, 2), (Item::Wood, 30, 50), (Item::Coal, 3, 6), (Item::CopperOre, 5, 10)],
+    }
+}
+
+impl Quests {
+    /// The morning's new requests (and the old ones that ran out gone).
+    pub fn morning(&mut self, day: u32, season: Season, seed: u64) {
+        self.board.retain(|r| r.until >= day);
+        let mut r = Rng::new(seed ^ (day as u64).wrapping_mul(0xB0A2D) ^ 0x51);
+        // (one new request most mornings)
+        let open = self.board.iter().filter(|q| !q.accepted).count();
+        if self.board.len() < BOARD_MAX && open < 2 && (r.chance(0.75) || self.board.is_empty()) {
+            let (item, lo, hi) = *r.pick(wanted(season));
+            let count = r.int(lo as i32, hi as i32) as u32;
+            let giver = *r.pick(&Npc::ALL);
+            let reward = ((item.def().sell.max(5) as u64 * count as u64 * 5 / 2) / 10 * 10).max(60);
+            self.next_id += 1;
+            self.board.push(Request { id: self.next_id, giver, item, count, reward, until: day + r.int(3, 6) as u32, accepted: false });
+        }
+    }
+}
+
+impl Game {
+    /// How far the current story step is (done, out of).
+    pub fn story_progress(&self) -> Option<(u64, u64)> {
+        let s = STORY.get(self.quests.story)?;
+        let met = self.bonds.values().filter(|b| b.met).count() as u64;
+        let friends = self.bonds.values().filter(|b| b.hearts() >= 2).count() as u64;
+        Some(match s.goal {
+            Goal::VisitVillage => (u64::from(self.stats.visited_village), 1),
+            Goal::MeetPeople(n) => (met, n as u64),
+            Goal::Harvest(n) => (self.stats.harvested as u64, n as u64),
+            Goal::Ship(n) => (self.stats.shipped as u64, n as u64),
+            Goal::Craft(n) => (self.stats.crafted as u64, n as u64),
+            Goal::Forage(n) => (self.stats.foraged as u64, n as u64),
+            Goal::Gather(Item::Stone, n) => (self.stats.stone as u64, n as u64),
+            Goal::Gather(_, n) => (0, n as u64),
+            Goal::Earn(n) => (self.stats.earned, n),
+            Goal::Requests(n) => (self.quests.requests_done as u64, n as u64),
+            Goal::Friends(n) => (friends, n as u64),
+        })
+    }
+
+    /// After anything happened: is the story step done? (Then it waits for its giver.)
+    pub(super) fn check_story(&mut self, ev: &mut Vec<Ev>) {
+        if self.quests.story_ready {
+            return;
+        }
+        if let (Some((a, b)), Some(s)) = (self.story_progress(), STORY.get(self.quests.story)) {
+            if a >= b {
+                self.quests.story_ready = true;
+                ev.push(Ev::QuestReady(s.title, s.giver));
+            }
+        }
+    }
+
+    /// Hand in what can be handed in to this villager: the story step, then accepted requests.
+    pub(super) fn hand_in(&mut self, n: Npc, ev: &mut Vec<Ev>) -> Result<(), No> {
+        if self.quests.story_ready {
+            let s = &STORY[self.quests.story];
+            if s.giver == n {
+                let room = s.items.iter().all(|(i, c)| self.inv.room_for(Stack::new(*i, *c)) >= *c);
+                if !room {
+                    return no("Mach erst Platz im Rucksack für die Belohnung.");
+                }
+                self.money += s.money;
+                ev.push(Ev::Money(s.money as i64));
+                for (i, c) in s.items {
+                    self.give(Stack::new(*i, *c), ev);
+                }
+                self.befriend(n, 60);
+                ev.push(Ev::QuestDone(s.title, s.money));
+                self.quests.story += 1;
+                self.quests.story_ready = false;
+                self.check_story(ev);
+                return Ok(());
+            }
+        }
+        let Some(idx) = self.quests.board.iter().position(|r| r.accepted && r.giver == n && self.inv.count(r.item) >= r.count) else {
+            return no(format!("{} hat gerade nichts für dich.", n.name()));
+        };
+        let r = self.quests.board.remove(idx);
+        self.inv.take(r.item, r.count);
+        self.money += r.reward;
+        self.stats.earned += r.reward;
+        ev.push(Ev::Money(r.reward as i64));
+        self.befriend(n, 90);
+        self.quests.requests_done += 1;
+        self.xp(Skill::Foraging, 10, ev);
+        ev.push(Ev::QuestDone("Bitte erfüllt", r.reward));
+        self.check_story(ev);
+        Ok(())
+    }
+
+    /// Something can be handed in to this villager now.
+    pub fn can_hand_in(&self, n: Npc) -> bool {
+        (self.quests.story_ready && STORY.get(self.quests.story).is_some_and(|s| s.giver == n)) || self.quests.board.iter().any(|r| r.accepted && r.giver == n && self.inv.count(r.item) >= r.count)
+    }
+
+    pub(super) fn accept(&mut self, id: u32) -> Result<(), No> {
+        let active = self.quests.board.iter().filter(|r| r.accepted).count();
+        let Some(r) = self.quests.board.iter_mut().find(|r| r.id == id) else { return no("Diesen Auftrag gibt es nicht mehr.") };
+        if r.accepted {
+            return no("Den hast du schon angenommen.");
+        }
+        if active >= ACTIVE_MAX {
+            return no("Du hast schon drei Aufträge. Erfülle erst einen.");
+        }
+        r.accepted = true;
+        Ok(())
+    }
+}
+
+/// (for the tests and the journal: a forage item is anything of the forage kind)
+pub fn is_forage(it: Item) -> bool {
+    it.cat() == Cat::Forage
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::Cmd;
+
+    #[test]
+    fn the_board_fills_and_requests_pay() {
+        let mut g = Game::new(5, "T", "H", 0);
+        g.clock = 12 * 60;
+        for d in 0..6 {
+            g.quests.morning(d, Season::Spring, g.seed);
+        }
+        assert!(!g.quests.board.is_empty());
+        let r = g.quests.board[0];
+        g.apply(Cmd::Accept(r.id)).unwrap();
+        assert!(g.apply(Cmd::HandIn(r.giver)).is_err(), "nothing to bring yet");
+        g.inv.add(Stack::new(r.item, r.count));
+        let m = g.money;
+        g.apply(Cmd::HandIn(r.giver)).unwrap();
+        assert_eq!(g.money, m + r.reward);
+        assert_eq!(g.inv.count(r.item), 0);
+        assert!(g.bond(r.giver).points > 0);
+    }
+
+    #[test]
+    fn the_story_moves_on_when_its_step_is_handed_in() {
+        let mut g = Game::new(5, "T", "H", 0);
+        assert_eq!(g.quests.story, 0);
+        let ev = g.apply(Cmd::Visit).unwrap();
+        assert!(ev.iter().any(|e| matches!(e, Ev::QuestReady(..))));
+        g.apply(Cmd::HandIn(Npc::Albrecht)).unwrap();
+        assert_eq!(g.quests.story, 1);
+        assert_eq!(g.inv.count(Item::PotatoSeeds), 5);
+    }
+
+    #[test]
+    fn requests_ask_for_what_the_season_has() {
+        for s in [Season::Spring, Season::Summer, Season::Autumn, Season::Winter] {
+            for (it, _, _) in wanted(s) {
+                if let Some(c) = super::super::crops::CropId::ALL.iter().find(|c| c.def().harvest == *it) {
+                    assert!(c.grows_in(s), "{it:?} in {s:?}");
+                }
+            }
+        }
+    }
+}
