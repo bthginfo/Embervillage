@@ -25,14 +25,19 @@ pub const FOUND: Tile = (i32::MIN / 2, 0);
 pub fn recipe(machine: Item, input: Item) -> Option<(u32, Item, u32)> {
     Some(match machine {
         // (a jar wants about a hundred taler's worth: three turnips, but one strawberry)
-        Item::PreservesJar if input.is_fruit() => (jar_count(input), Item::Jam, 24 * 60),
-        Item::PreservesJar if input.cat() == Cat::Crop && input != Item::Wheat => (jar_count(input), Item::Pickles, 24 * 60),
+        Item::PreservesJar if input.is_fruit() && jar_worth(input, Item::Jam) => (jar_count(input), Item::Jam, 24 * 60),
+        Item::PreservesJar if !input.is_fruit() && input.cat() == Cat::Crop && input != Item::Wheat && jar_worth(input, Item::Pickles) => (jar_count(input), Item::Pickles, 24 * 60),
         Item::CheesePress if input == Item::Milk => (1, Item::Cheese, 3 * 60),
         Item::Loom if input == Item::Wool => (1, Item::Cloth, 4 * 60),
         Item::Mill if input == Item::Wheat => (1, Item::Flour, 60),
         Item::Furnace => (5, super::shop::bar_of(input)?, 4 * 60),
         _ => return None,
     })
+}
+
+/// Is this worth putting into a jar? (what is worth more than the jar gives back stays out)
+fn jar_worth(input: Item, out: Item) -> bool {
+    input.def().sell * 13 <= out.def().sell * 10
 }
 
 fn jar_count(input: Item) -> u32 {
@@ -76,19 +81,33 @@ impl Game {
             return no("Die Bienen machen ihren Honig selbst.");
         }
         let Some(st) = self.in_hand() else { return no(format!("Was soll in {}?", m.name())) };
-        let Some((n, out, mins)) = recipe(m, st.item) else { return no(format!("{} nimmt kein {}.", m.name(), st.item.name())) };
+        let Some((n, out, mins)) = recipe(m, st.item) else {
+            if m == Item::PreservesJar && st.item.cat() == Cat::Crop && st.item != Item::Wheat {
+                return no(format!("Zu schade fürs Glas: {} bringt frisch mehr ein.", st.item.name()));
+            }
+            return no(format!("{} nimmt kein {}.", m.name(), st.item.name()));
+        };
         if !self.inv.has(st.item, n) {
             return no(format!("Dafür braucht es {n}× {}.", st.item.name()));
         }
         if m == Item::Furnace && !self.inv.has(Item::Coal, 1) {
             return no("Der Schmelzofen braucht dazu 1 Kohle.");
         }
-        self.inv.take(st.item, n);
+        // (first from the stack in the hand; what is missing from the others, then the result has the poorer quality)
+        let from_hand = self.inv.take_slot(self.selected, n).map(|s| s.count).unwrap_or(0);
+        let mut q_in = st.q;
+        if from_hand < n {
+            let rest = n - from_hand;
+            if let Some(low) = (0..3u8).find(|q| self.inv.slots.iter().flatten().any(|s| s.item == st.item && s.q == *q)) {
+                q_in = q_in.min(low);
+            }
+            self.inv.take(st.item, rest);
+        }
         if m == Item::Furnace {
             self.inv.take(Item::Coal, 1);
         }
-        // (cheese and wool keep the milk's or the wool's quality)
-        let q = if matches!(m, Item::CheesePress | Item::Loom | Item::PreservesJar) { st.q } else { 0 };
+        // (cheese, cloth and preserves keep the quality of what went in)
+        let q = if matches!(m, Item::CheesePress | Item::Loom | Item::PreservesJar) { q_in } else { 0 };
         self.farm.work.insert(t, Work { out: Stack { item: out, count: 1, q }, ready: self.now() + mins });
         ev.push(Ev::Loaded(t, m));
         Ok(())
@@ -367,5 +386,17 @@ mod tests {
         }
         assert!(got >= 15);
         assert!(g.skills.xp_of(Skill::Fishing) > 0);
+    }
+
+    #[test]
+    fn dear_crops_stay_out_of_the_jar() {
+        assert!(recipe(Item::PreservesJar, Item::Melon).is_none());
+        assert!(recipe(Item::PreservesJar, Item::Pumpkin).is_none());
+        assert!(recipe(Item::PreservesJar, Item::Strawberry).is_some());
+        for it in Item::ALL {
+            if let Some((n, out, _)) = recipe(Item::PreservesJar, *it) {
+                assert!(out.def().sell * 10 >= it.def().sell * n * 13 || n > 1, "{it:?}");
+            }
+        }
     }
 }

@@ -22,6 +22,7 @@ enum Opt {
     Gift,
     Shop(ShopId),
     Story,
+    Favor(usize),
     Bye,
 }
 
@@ -37,6 +38,8 @@ struct TalkState {
     buy: usize,
     sell: usize,
     board: usize,
+    /// an accepted request the player wants to give back: one more press does it
+    give_up: Option<u32>,
     service: usize,
     lift: usize,
     dirty: bool,
@@ -205,7 +208,7 @@ fn options(game: &Game, n: Npc) -> Vec<(Opt, String)> {
         v.push((Opt::HandIn, "Abgeben".to_string()));
     }
     if let Some(st) = game.in_hand() {
-        if !st.item.is_tool() && st.item.sellable() {
+        if !st.item.is_tool() && (st.item.sellable() || st.item == crate::game::items::Item::Hay) {
             v.push((Opt::Gift, format!("Schenken: {}", st.item.name())));
         }
     }
@@ -216,6 +219,10 @@ fn options(game: &Game, n: Npc) -> Vec<(Opt, String)> {
     }
     if STORY.get(game.quests.story).is_some_and(|s| s.giver == n) && !game.quests.story_ready {
         v.push((Opt::Story, "Gibt es etwas zu tun?".to_string()));
+    }
+    // (a friend's own wish, not yet brought)
+    if let Some(i) = game.favors_open().into_iter().find(|i| crate::game::friends::FAVORS[*i].giver == n && !game.favor_ready(*i)) {
+        v.push((Opt::Favor(i), "Kann ich helfen?".to_string()));
     }
     v.push((Opt::Bye, "Tschüss".to_string()));
     v
@@ -310,6 +317,12 @@ fn talk_input(
                             ts.line = format!("{}: „{}“", n.name(), s.text);
                         }
                     }
+                    Opt::Favor(i) => {
+                        let f = &crate::game::friends::FAVORS[i];
+                        let needs: Vec<String> = f.needs.iter().map(|(it, c)| format!("{c}× {}", it.name())).collect();
+                        ts.line = format!("{}: „{}“ (Bring: {} · Lohn: {})", f.title, f.text, needs.join(", "), game.favor_reward_text(i));
+                        ts.dirty = true;
+                    }
                     Opt::Bye => {
                         close(&mut open, &mut next);
                         return;
@@ -325,6 +338,8 @@ fn talk_input(
                 if t.scope == TapScope::Dialogue {
                     if ts.board == t.index {
                         controls.force(Btn::A);
+                    } else {
+                        ts.give_up = None;
                     }
                     ts.board = t.index;
                     ts.dirty = true;
@@ -336,8 +351,14 @@ fn talk_input(
             }
             if n > 0 {
                 match controls.take_nav() {
-                    Some(Nav::Up | Nav::Left) => ts.board = (ts.board + n - 1) % n,
-                    Some(Nav::Down | Nav::Right) => ts.board = (ts.board + 1) % n,
+                    Some(Nav::Up | Nav::Left) => {
+                        ts.board = (ts.board + n - 1) % n;
+                        ts.give_up = None;
+                    }
+                    Some(Nav::Down | Nav::Right) => {
+                        ts.board = (ts.board + 1) % n;
+                        ts.give_up = None;
+                    }
                     None => {}
                 }
                 ts.board = ts.board.min(n - 1);
@@ -346,6 +367,11 @@ fn talk_input(
                     let r = game.quests.board[ts.board];
                     if !r.accepted {
                         cmds.write(PlayerCommand(Cmd::Accept(r.id)));
+                    } else if ts.give_up == Some(r.id) {
+                        cmds.write(PlayerCommand(Cmd::GiveUp(r.id)));
+                        ts.give_up = None;
+                    } else {
+                        ts.give_up = Some(r.id);
                     }
                 }
             } else if controls.confirm() {
@@ -667,8 +693,11 @@ fn draw_talk(
                         });
                     }
                     let mut hints = Vec::new();
-                    if game.quests.board.get(ts.board).is_some_and(|r| !r.accepted) {
-                        hints.push((Btn::A, "Annehmen"));
+                    match game.quests.board.get(ts.board) {
+                        Some(r) if r.accepted && ts.give_up == Some(r.id) => hints.push((Btn::A, "Wirklich zurückgeben?")),
+                        Some(r) if r.accepted => hints.push((Btn::A, "Zurückgeben")),
+                        Some(_) => hints.push((Btn::A, "Annehmen")),
+                        None => {}
                     }
                     hints.push((Btn::B, "Fertig"));
                     p.spawn(text(&ga, "Angenommene Bitten bringst du der Person selbst vorbei (höchstens drei auf einmal).", FontKind::Ui, 14.0, CREAM_DIM));

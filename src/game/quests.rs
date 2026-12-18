@@ -192,6 +192,9 @@ pub struct Quests {
     pub board: Vec<Request>,
     pub next_id: u32,
     pub requests_done: u32,
+    /// friends' favours done (their ids in `friends::FAVORS`)
+    #[serde(default)]
+    pub favors_done: Vec<String>,
 }
 
 pub const BOARD_MAX: usize = 4;
@@ -207,6 +210,11 @@ fn wanted(season: Season) -> &'static [(Item, u32, u32)] {
     }
 }
 
+/// Crops that need a good part of a season to grow.
+fn slow_crop(i: Item) -> bool {
+    matches!(i, Item::Cauliflower | Item::Melon | Item::Pumpkin | Item::Blueberry | Item::Corn | Item::Grape | Item::Strawberry | Item::Tomato | Item::Kale)
+}
+
 impl Quests {
     /// The morning's new requests (and the old ones that ran out gone).
     pub fn morning(&mut self, day: u32, season: Season, seed: u64) {
@@ -215,12 +223,15 @@ impl Quests {
         // (one new request most mornings)
         let open = self.board.iter().filter(|q| !q.accepted).count();
         if self.board.len() < BOARD_MAX && open < 2 && (r.chance(0.75) || self.board.is_empty()) {
-            let (item, lo, hi) = *r.pick(wanted(season));
+            // (what grows slowly is not asked for when the season ends before it could grow)
+            let late = day % super::DAYS_PER_SEASON >= super::DAYS_PER_SEASON - 10;
+            let can: Vec<(Item, u32, u32)> = wanted(season).iter().copied().filter(|(i, _, _)| !(late && slow_crop(*i))).collect();
+            let (item, lo, hi) = *r.pick(&can);
             let count = r.int(lo as i32, hi as i32) as u32;
             let giver = *r.pick(&Npc::ALL);
             let reward = ((item.def().sell.max(2) as u64 * count as u64 * 5 / 2) / 10 * 10).max(60);
             // (what grows slowly gets time to grow)
-            let slow = matches!(item, Item::Cauliflower | Item::Melon | Item::Pumpkin | Item::Blueberry | Item::Corn | Item::Grape | Item::Strawberry | Item::Tomato | Item::Kale);
+            let slow = slow_crop(item);
             let days = if slow { r.int(12, 16) } else { r.int(3, 6) } as u32;
             self.next_id += 1;
             self.board.push(Request { id: self.next_id, giver, item, count, reward, until: day + days, accepted: false });
@@ -290,6 +301,11 @@ impl Game {
                 return Ok(());
             }
         }
+        if let Some(i) = self.favor_to_hand_in(n) {
+            self.hand_in_favor(i, ev)?;
+            ev.push(Ev::Said(n, thanks(n)));
+            return Ok(());
+        }
         let Some(idx) = self.quests.board.iter().position(|r| r.accepted && r.giver == n && self.inv.count(r.item) >= r.count) else {
             return no(format!("{} hat gerade nichts für dich.", n.name()));
         };
@@ -309,7 +325,7 @@ impl Game {
 
     /// Something can be handed in to this villager now.
     pub fn can_hand_in(&self, n: Npc) -> bool {
-        (self.quests.story_ready && STORY.get(self.quests.story).is_some_and(|s| s.giver == n)) || self.quests.board.iter().any(|r| r.accepted && r.giver == n && self.inv.count(r.item) >= r.count)
+        (self.quests.story_ready && STORY.get(self.quests.story).is_some_and(|s| s.giver == n)) || self.favor_to_hand_in(n).is_some() || self.quests.board.iter().any(|r| r.accepted && r.giver == n && self.inv.count(r.item) >= r.count)
     }
 
     pub(super) fn accept(&mut self, id: u32) -> Result<(), No> {
@@ -379,6 +395,19 @@ mod tests {
         assert!(ev.iter().any(|e| matches!(e, Ev::QuestReady(_, Npc::Hanne))), "{ev:?}");
         g.apply(Cmd::HandIn(Npc::Hanne)).unwrap();
         assert_eq!(g.quests.story, STORY.len());
+    }
+
+    #[test]
+    fn no_slow_crops_are_asked_for_at_the_end_of_a_season() {
+        for seed in 0..40u64 {
+            let mut q = Quests::default();
+            for day in 19..28 {
+                q.morning(day, Season::Spring, seed);
+                for r in &q.board {
+                    assert!(!slow_crop(r.item), "{:?} on day {day}", r.item);
+                }
+            }
+        }
     }
 
     #[test]

@@ -107,9 +107,10 @@ impl Npc {
                     "Ein gutes Werkzeug spart dir die halbe Kraft.",
                     "Hitze, Hammer, Geduld. Mehr braucht's nicht.",
                     "Kohle findest du in großen Felsbrocken. Und tiefer unten.",
+                    "Auf Ebene 50 sollen die alten Bergleute eine Kiste versteckt haben. Gefunden hat sie keiner.",
                 ],
                 season_lines: ["Frühling. Die Esse ist trotzdem heiß.", "Im Sommer schwitzt man hier doppelt.", "Herbst ist Schmiedezeit. Alle wollen vor dem Winter fertig sein.", "Im Winter ist die Schmiede der wärmste Ort im Dorf. Komm ruhig rein."],
-                friend_lines: &["Du schlägst dich gut. Für jemanden vom Acker. … Das war ein Lob.", "Wenn du je Glutgestein findest – bring's mir. Ich will sehen, was man daraus macht."],
+                friend_lines: &["Du schlägst dich gut. Für jemanden vom Acker. … Das war ein Lob.", "Wenn du je einen Glutkern findest – bring ihn mir. Ich will sehen, was man daraus macht."],
             },
             Npc::Greta => &NpcDef {
                 name: "Greta",
@@ -207,7 +208,7 @@ impl Npc {
                     "Der Steg an der Küste ist mein Lieblingsplatz.",
                     "Geduld ist das Einzige, was man beim Fischen braucht. Und ein Köder.",
                 ],
-                season_lines: ["Im Frühling ziehen die Forellen den Bach hinauf.", "Sommer. Zu warm für Fische, zu warm für mich.", "Im Herbst kommt der Lachs.", "Eisfischen? Nein danke. Ich bleib beim Ofen."],
+                season_lines: ["Im Frühling beißen die Forellen im See am besten.", "Sommer. Zu warm für Fische, zu warm für mich.", "Im Herbst kommt der Lachs.", "Eisfischen? Nein danke. Ich bleib beim Ofen."],
                 friend_lines: &["Du hast ein ruhiges Gemüt. Daraus wird mal was beim Fischen.", "Ich zeig dir irgendwann meine geheime Stelle. Irgendwann."],
             },
             Npc::Selma => &NpcDef {

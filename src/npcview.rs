@@ -269,6 +269,8 @@ fn name_tags(
             " !"
         } else if !b.met {
             " ?"
+        } else if game.favors_open().iter().any(|i| crate::game::friends::FAVORS[*i].giver == v.npc) {
+            " (Bitte)"
         } else {
             ""
         };
@@ -281,7 +283,13 @@ fn name_tags(
                 if text.0 != label {
                     text.0 = label;
                 }
-                let c = if mark.is_empty() { CREAM } else { HONEY_HI };
+                let c = if mark.is_empty() {
+                    CREAM
+                } else if mark == " (Bitte)" {
+                    Color::srgb(1.0, 0.68, 0.75)
+                } else {
+                    HONEY_HI
+                };
                 if col.0 != c {
                     col.0 = c;
                 }
@@ -295,6 +303,8 @@ fn name_tags(
                 commands.spawn((
                     Node { position_type: PositionType::Absolute, left: px(sp.x - 60.0), top: px(sp.y - 12.0), width: px(120), justify_content: JustifyContent::Center, ..default() },
                     Text::new(label),
+                    // (centred over the head)
+                    TextLayout::justify(Justify::Center),
                     font(&ga, FontKind::Bold, 15.0),
                     TextColor(CREAM),
                     over_world(),

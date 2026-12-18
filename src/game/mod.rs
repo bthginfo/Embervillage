@@ -3,10 +3,12 @@
 //! is refused with a reason. The visible world only reads this state and sends commands; tests drive it directly.
 
 pub mod animals;
+pub mod book;
 pub mod cave;
 pub mod craft;
 pub mod crops;
 pub mod farm;
+pub mod friends;
 pub mod home;
 pub mod items;
 pub mod machines;
@@ -294,6 +296,15 @@ pub struct Game {
     /// the player is in their house
     #[serde(default)]
     pub inside: bool,
+    /// cooking recipes friends have taught
+    #[serde(default)]
+    pub learned: Vec<Item>,
+    /// everything the player has ever had in hand (the collection book)
+    #[serde(default)]
+    pub seen: std::collections::BTreeSet<Item>,
+    /// collection book milestones paid
+    #[serde(default)]
+    pub book_paid: u8,
 }
 
 /// Something the player wants to do.
@@ -331,6 +342,8 @@ pub enum Cmd {
     Sell { shop: shop::ShopId, slot: usize, count: u32 },
     /// take on a request from the board
     Accept(u32),
+    /// hand an accepted request back to the board
+    GiveUp(u32),
     /// bring a villager what they wanted (story step or request)
     HandIn(Npc),
     /// the player walked into the village
@@ -450,6 +463,12 @@ pub enum Ev {
     /// a chest's content changed
     Stored(Tile),
     Caught(Item),
+    /// a new page in the collection book
+    Discovered(Item),
+    /// several new pages at once
+    DiscoveredMany(u32),
+    /// a friend has a wish
+    FavorOffered(Npc),
     Decorated,
 }
 
@@ -501,6 +520,9 @@ impl Game {
             ranch: animals::Ranch::default(),
             home: home::Home::default(),
             inside: false,
+            learned: Vec::new(),
+            seen: Default::default(),
+            book_paid: 0,
         };
         g.water = g.can_capacity();
         g.quests.morning(0, Season::Spring, seed);
@@ -622,6 +644,7 @@ impl Game {
     /// Do it, or say why not.
     pub fn apply(&mut self, cmd: Cmd) -> Result<Vec<Ev>, No> {
         let mut ev = Vec::new();
+        let favors_before = self.favors_open();
         match cmd {
             Cmd::Select(i) => {
                 if i >= HOTBAR {
@@ -734,6 +757,10 @@ impl Game {
             Cmd::Buy { shop, item, count } => self.buy(shop, item, count, &mut ev)?,
             Cmd::Sell { shop, slot, count } => self.sell(shop, slot, count, &mut ev)?,
             Cmd::Accept(id) => self.accept(id)?,
+            Cmd::GiveUp(id) => match self.quests.board.iter_mut().find(|r| r.id == id && r.accepted) {
+                Some(r) => r.accepted = false,
+                None => return no("Diese Bitte hast du nicht angenommen."),
+            },
             Cmd::HandIn(n) => self.hand_in(n, &mut ev)?,
             Cmd::Visit => {
                 if self.stats.visited_village {
@@ -782,7 +809,14 @@ impl Game {
                 self.stats.stone += self.inv.count(Item::Stone).saturating_sub(before);
             }
         }
+        self.note_seen(&mut ev);
         self.check_story(&mut ev);
+        // (a friend has a new wish)
+        for i in self.favors_open() {
+            if !favors_before.contains(&i) {
+                ev.push(Ev::FavorOffered(friends::FAVORS[i].giver));
+            }
+        }
         Ok(ev)
     }
 
@@ -1134,6 +1168,7 @@ impl Game {
         self.quests.morning(self.day, season, self.seed);
         self.mine.floor = 0;
         self.animals_night(ev);
+        self.friends_morning(ev);
     }
 }
 

@@ -98,6 +98,15 @@ fn apply_commands(
                             let sub = if *l == 1 { "Mehr Platz und eine Küche zum Kochen." } else { "Jetzt ist richtig Platz für Gäste." };
                             toasts.write(Toast::banner("Dein Haus ist gewachsen!", sub));
                         }
+                        Ev::Discovered(i) => {
+                            toasts.write(Toast::info(&format!("Neu im Sammelbuch: {}", i.name())));
+                        }
+                        Ev::DiscoveredMany(n) => {
+                            toasts.write(Toast::info(&format!("{n} neue Seiten im Sammelbuch")));
+                        }
+                        Ev::FavorOffered(n) => {
+                            toasts.write(Toast::banner(&format!("{} hat eine Bitte an dich", n.name()), "Sprich mit der Person: „Kann ich helfen?“"));
+                        }
                         Ev::Caught(f) => {
                             toasts.write(Toast::info(&format!("Gefangen: {}!", f.name())));
                         }

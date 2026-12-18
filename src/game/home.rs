@@ -87,7 +87,7 @@ pub const COOKING: &[Recipe] = &[
     Recipe { out: Item::BerryTart, count: 1, needs: &[(Item::Flour, 1), (Item::Raspberry, 2), (Item::Blackberry, 2)], learn: Some((Skill::Foraging, 4)) },
     Recipe { out: Item::StrawberryCake, count: 1, needs: &[(Item::Flour, 2), (Item::Strawberry, 3), (Item::Egg, 1)], learn: Some((Skill::Farming, 5)) },
     Recipe { out: Item::PumpkinSoup, count: 1, needs: &[(Item::Pumpkin, 1), (Item::Milk, 1)], learn: Some((Skill::Farming, 6)) },
-    Recipe { out: Item::FishStew, count: 1, needs: &[(Item::Trout, 1), (Item::Perch, 1), (Item::Potato, 1)], learn: Some((Skill::Fishing, 3)) },
+    Recipe { out: Item::FishStew, count: 1, needs: &[(Item::Trout, 1), (Item::Perch, 1), (Item::Flour, 1)], learn: Some((Skill::Fishing, 3)) },
 ];
 
 impl Game {

@@ -208,7 +208,7 @@ items! {
     BatWing => ("Fledermausflügel", "Ledrig und leicht.", Loot, 15, 0, 0, Wing, 0x5a4a6a, 0x9a8aaa),
     Bone => ("Knochen", "Ein alter Knochen.", Loot, 12, 0, 0, Bone, 0xf0e8d8, 0xc8bca8),
     SpiderSilk => ("Spinnenseide", "Fein und stark.", Loot, 20, 0, 0, Thread, 0xf0f0f8, 0xc0c0d8),
-    EmberCore => ("Glutkern", "Das warme Herz eines Glutwesens.", Loot, 80, 0, 0, Gem, 0xff8a30, 0xffe0a0),
+    EmberCore => ("Glutkern", "Das warme Herz der Wesen tief im Berg (ab Ebene 30).", Loot, 80, 0, 0, Gem, 0xff8a30, 0xffe0a0),
 
     // ------------------------------------------------------------------------------------------------ animals
     Egg => ("Ei", "Frisch aus dem Hühnerstall.", Animal, 50, 0, 10, Egg, 0xf8f0e0, 0xe0d0b8),
@@ -226,7 +226,7 @@ items! {
     Fertilizer => ("Dünger", "Lässt Pflanzen besser gedeihen.", Resource, 2, 20, 0, Bag, 0x8a6a40, 0x5a4a2a),
 
     // ------------------------------------------------------------------------------------------------ fish
-    Trout => ("Forelle", "Aus dem Bach.", Fish, 45, 0, 4, Fish, 0xc8a0a0, 0x7a8a6a),
+    Trout => ("Forelle", "Aus Teich, See oder Meer.", Fish, 45, 0, 4, Fish, 0xc8a0a0, 0x7a8a6a),
     Perch => ("Barsch", "Aus dem Spiegelsee.", Fish, 35, 0, 4, Fish, 0x8ab060, 0xe08040),
     Carp => ("Karpfen", "Gemütlich und rund.", Fish, 25, 0, 3, Fish, 0xb8a060, 0x8a7040),
     Salmon => ("Lachs", "Zieht im Herbst die Bäche hinauf.", Fish, 70, 0, 5, Fish, 0xe89070, 0x8a8aa0),

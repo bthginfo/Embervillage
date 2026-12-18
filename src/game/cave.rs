@@ -266,7 +266,13 @@ pub struct Mine {
     /// rocks broken on this floor (their index), and the blows on each
     pub broken: Vec<u32>,
     pub hits: std::collections::BTreeMap<u32, u32>,
+    /// the old miners' cache at the bottom has been found
+    #[serde(default)]
+    pub treasure: bool,
 }
+
+/// The deepest the old miners dug: their cache waits there.
+pub const BOTTOM: u32 = 50;
 
 impl Mine {
     /// The floors the lift can take one to (1 and every fifth reached).
@@ -295,6 +301,17 @@ impl Game {
             self.mine.deepest = f;
         }
         ev.push(Ev::Floor(f));
+        // (at the bottom: the old miners' cache, once)
+        if f >= BOTTOM && !self.mine.treasure {
+            self.mine.treasure = true;
+            for st in [Stack::new(Item::EmberBar, 3), Stack::new(Item::Diamond, 2), Stack::new(Item::Coins, 1)] {
+                self.give(st, ev);
+            }
+            self.money += 10_000;
+            self.stats.earned += 10_000;
+            ev.push(Ev::Money(10_000));
+            ev.push(Ev::Note("Auf Ebene 50: die Kiste der alten Bergleute! Glutbarren, Diamanten und 10.000 Taler.".into()));
+        }
     }
 
     pub(super) fn enter_mine(&mut self, f: u32, ev: &mut Vec<Ev>) -> Result<(), No> {
@@ -418,6 +435,10 @@ impl Game {
         if r.chance(0.08) {
             self.give(Stack::new(Item::Coal, 1), ev);
         }
+        // (deep down the creatures carry a glowing core)
+        if self.mine.floor >= 30 && r.chance(0.15) {
+            self.give(Stack::new(Item::EmberCore, 1), ev);
+        }
         self.stats.slain += 1;
         self.xp(Skill::Combat, d.xp, ev);
     }
@@ -439,8 +460,14 @@ impl Game {
             ev.push(Ev::KnockedOut);
             ev.push(Ev::Note("Alles wurde schwarz … Kuno hat dich gefunden und nach Hause gebracht.".into()));
             // (it takes some hours)
-            let to = (self.clock + 180).min(super::DAY_END - 10);
-            self.clock = to;
+            // (but never past one at night: there is time left to get to bed)
+            if self.clock + 180 >= super::DAY_END - 60 {
+                // (that late, Kuno brings you straight to bed: the next day starts, without a second penalty for staying up)
+                ev.push(Ev::Slept);
+                self.end_day(ev, true);
+            } else {
+                self.clock += 180;
+            }
         }
     }
 }
@@ -525,5 +552,45 @@ mod tests {
         assert!(g.health > 0.0);
         let ev = g.apply(Cmd::Slay(Foe::Slug)).unwrap();
         assert!(ev.iter().any(|e| matches!(e, Ev::Xp(Skill::Combat, _))));
+    }
+
+    #[test]
+    fn falling_late_at_night_ends_the_day_once() {
+        let mut g = Game::new(9, "T", "H", 0);
+        g.money = 1000;
+        g.apply(Cmd::EnterMine(1)).unwrap();
+        g.clock = crate::game::DAY_END - 90;
+        let day = g.day;
+        let ev = g.apply(Cmd::Hurt(500.0)).unwrap();
+        assert!(ev.contains(&Ev::KnockedOut) && ev.contains(&Ev::Slept));
+        assert_eq!(g.day, day + 1, "straight to bed");
+        assert!(!ev.contains(&Ev::Fainted), "no second penalty");
+        assert_eq!(g.money, 950);
+    }
+}
+
+#[cfg(test)]
+mod bottom_tests {
+    use super::*;
+    use crate::game::Cmd;
+
+    #[test]
+    fn the_bottom_holds_a_cache_once() {
+        let mut g = Game::new(2, "T", "H", 0);
+        g.clock = 10 * 60;
+        g.mine.deepest = BOTTOM - 1;
+        g.apply(Cmd::EnterMine(1)).unwrap();
+        g.mine.floor = BOTTOM - 1;
+        let money = g.money;
+        g.apply(Cmd::Descend).unwrap();
+        assert_eq!(g.mine.floor, BOTTOM);
+        assert!(g.mine.treasure);
+        assert!(g.money >= money + 10_000);
+        assert!(g.inv.has(Item::EmberBar, 3));
+        // only once
+        g.mine.floor = BOTTOM - 1;
+        let money = g.money;
+        g.apply(Cmd::Descend).unwrap();
+        assert_eq!(g.money, money);
     }
 }

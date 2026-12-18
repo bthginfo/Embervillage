@@ -30,15 +30,31 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
   - Fundkiste an der Haustür: was nicht in den Rucksack passt, geht nicht mehr verloren.
   - Nach der Testrunde: verwelkte Pflanzen lassen sich wegräumen, Laden in der Mine führt nicht mehr zum Feststecken, bessere Hacke/Gießkanne arbeiten eine Reihe, Angeln und Einmachglas ausgewogen, Texte neutral zur Spielfigur, Speichern wenn Android die App in den Hintergrund schickt.
 
+- **v1.5** Freunde, Sammelbuch, tiefe Mine
+  - 18 Wünsche von Freunden: ab 3 und ab 6 Herzen bittet jede Person um etwas.
+    - Es gibt Geld, Dinge oder ein Kochrezept. Wer das Rezept schon kennt, bekommt zwei Portionen.
+    - Ein Banner und ein rosa „(Bitte)“ über dem Kopf zeigen neue Wünsche.
+    - Im Gespräch fragt man mit „Kann ich helfen?“.
+  - Gute Freunde (ab 5 Herzen) schenken dir manchmal morgens etwas.
+  - Sammelbuch (Menü → „Sammelbuch“): 73 Seiten. Der Cursor zeigt Namen und Tipps. Bei 10/25/50/75/100 % zahlt der Bürgermeister.
+  - Mine:
+    - Ab Ebene 30 lassen Wesen Glutkerne fallen.
+    - Auf Ebene 50 wartet einmalig die Kiste der alten Bergleute.
+    - Nach einem Biss gibt es kurz Schonzeit.
+  - Aushang: angenommene Bitten lassen sich zurückgeben, mit Rückfrage.
+  - Geräte nehmen die Ware aus der Hand. Melone und Kürbis kommen nicht ins Einmachglas.
+  - Alte Spielstände füllen das Sammelbuch beim Laden.
+
 ## Offen / bekannt
 
 - Tags `v*` lassen sich aus dieser Umgebung nicht pushen (nur der Arbeitszweig). APKs: Workflow „Android APK“ von Hand starten (Artefakte), oder Tag selbst setzen.
 - Startbildschirm-Symbole sind noch die von Emberwake.
-- Herzen über 3 bewirken noch nichts (Herzensereignisse und Feste: v2).
-- Kampf liegt noch in der Darstellung (`below.rs`), nicht im Spielmodul.
+- Herzen 7–10 bewirken noch nichts (Herzensereignisse und Feste: v2).
+- Kampf liegt noch in der Darstellung (`below.rs`), nicht im Spielmodul (v2).
+- Bäume zwischen Kamera und Figur verdecken sie manchmal, und die Mine ist sehr dunkel (v2).
 - Für einen Store fehlen: englische Texte, eigener Signierschlüssel als Secret, Datenschutzangaben.
 
 ## Tests
 
-- `cargo test`: 75 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern).
-- Bots `farm`, `village`, `mine`, `home`, `work` mit Screenshots geprüft.
+- `cargo test`: 84 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang).
+- Bots `farm`, `village`, `mine`, `home`, `work`, `friends` mit Screenshots geprüft.

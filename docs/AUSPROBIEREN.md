@@ -2,6 +2,15 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v1.5 – Freunde und Sammelbuch
+
+1. Mit Bewohnern reden und ihnen schenken, was sie mögen. Ab 3 Herzen kommt ein Banner „… hat eine Bitte an dich“, und über dem Kopf steht rosa „(Bitte)“.
+2. Im Gespräch „Kann ich helfen?“ wählen: Du siehst, was die Person braucht und was es dafür gibt. Hast du alles dabei, steht „Abgeben“ da.
+3. Ab 6 Herzen kommt bei jeder Person ein zweiter, größerer Wunsch.
+4. Menü → „Sammelbuch“: Mit den Pfeilen über die Seiten gehen. Bekannte Dinge zeigen den Namen, unbekannte einen Tipp, wo man suchen kann. Bei 10 % voll schickt der Bürgermeister das erste Geld.
+5. Tief in der Mine: Ab Ebene 30 lassen Wesen Glutkerne fallen (Bruno will drei). Auf Ebene 50 liegt eine Kiste der alten Bergleute.
+6. Am Aushang: Eine angenommene Bitte kannst du mit A zurückgeben (zweimal drücken).
+
 ## v1.0 – Zuhause, Hofausbau, Angeln
 
 1. A an der Haustür: Du gehst hinein. Mit einem Möbelstück in der Hand (Werkbank oder Greta) X = aufstellen, Y = drehen, A = wieder aufheben. A am Bett = schlafen.

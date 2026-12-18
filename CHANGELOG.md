@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.0 (2026-12-18)
+
+- Freunde haben Wünsche: ab 3 und 6 Herzen bittet jede Person um etwas (18 Wünsche), mit Geld, Dingen oder Kochrezepten als Lohn
+- Neue Wünsche zeigt ein Banner und ein rosa „(Bitte)“ über dem Kopf
+- Gute Freunde schenken dir manchmal morgens etwas
+- Sammelbuch mit 73 Seiten: Namen, Tipps für Unbekanntes und Geld bei 10, 25, 50, 75 und 100 %
+- Mine: Glutkerne ab Ebene 30 und eine Kiste der alten Bergleute auf Ebene 50
+- Aushang: angenommene Bitten lassen sich zurückgeben (mit Rückfrage)
+- Geräte nehmen die Ware aus der Hand, Melone und Kürbis kommen nicht ins Einmachglas
+- Fischeintopf mit Mehl statt Kartoffel
+- Wer nach 1 Uhr in der Mine umfällt, wird nur einmal bestraft
+- Gießkanne füllt nur direkt am Ufer auf
+- Viele Texte korrigiert, Wünsche in der Ich-Form
+- Namensschilder sitzen mittig über dem Kopf
+
 ## 1.0.0 (2026-12-18)
 
 - Haus betreten und einrichten: Möbel aufstellen, drehen, aufheben

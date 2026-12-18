@@ -27,14 +27,17 @@ pub struct MenuState {
     pub craft: usize,
     /// which of two talents is marked
     pub talent: usize,
+    /// the page marked in the collection book
+    pub book: usize,
     pub dirty: bool,
 }
 
-const TABS: [&str; 6] = ["Rucksack", "Handwerk", "Aufgaben", "Karte", "Fähigkeiten", "Spiel"];
+const TABS: [&str; 7] = ["Rucksack", "Handwerk", "Aufgaben", "Karte", "Sammelbuch", "Fähigkeiten", "Spiel"];
 const T_CRAFT: usize = 1;
 const T_MAP: usize = 3;
-const T_SKILLS: usize = 4;
-const T_SYS: usize = 5;
+const T_BOOK: usize = 4;
+const T_SKILLS: usize = 5;
+const T_SYS: usize = 6;
 /// The map's size on screen.
 const MAP_SIZE: f32 = 500.0;
 
@@ -45,6 +48,55 @@ fn open_map(mut controls: ResMut<Controls>, mut ms: ResMut<MenuState>, mut open:
         *open = OpenPanel::Menu;
         next.set(PlayState::Menu);
     }
+}
+
+/// The collection book: a page for every crop, find, fish, ore, gem, good and dish; the unknown ones dark.
+const BOOK_COLS: usize = 16;
+
+#[allow(clippy::too_many_arguments)]
+fn book_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, icons: &mut Icons, images: &mut Assets<Image>, game: &Game, cursor: usize, device: crate::input::Device) {
+    let (have, all) = game.book_progress();
+    p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(16), align_items: AlignItems::Center, ..default() }).with_children(|r| {
+        r.spawn(text(ga, format!("Sammelbuch: {have} von {all}"), FontKind::Bold, 20.0, HONEY_HI));
+        if let Some((pct, money)) = crate::game::book::MILESTONES.get(game.book_paid as usize) {
+            r.spawn(text(ga, format!("Bei {pct} %: {}", super::money(*money)), FontKind::Ui, 16.0, CREAM_DIM));
+        }
+    });
+    let pages = crate::game::book::pages();
+    let cursor = cursor.min(pages.len().saturating_sub(1));
+    p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(4), ..default() }).with_children(|g| {
+        for (r, row) in pages.chunks(BOOK_COLS).enumerate() {
+            g.spawn(Node { flex_direction: FlexDirection::Row, column_gap: px(4), ..default() }).with_children(|rw| {
+                for (c, it) in row.iter().enumerate() {
+                    let idx = r * BOOK_COLS + c;
+                    let known = game.seen.contains(it);
+                    rw.spawn((
+                        Node { width: px(40), height: px(40), padding: UiRect::all(px(2)), border: UiRect::all(px(2)), border_radius: BorderRadius::all(px(6)), ..default() },
+                        BackgroundColor(if known { WOOD_DEEP } else { Color::srgba(0.1, 0.07, 0.05, 0.8) }),
+                        BorderColor::all(if idx == cursor { HONEY_HI } else { Color::NONE }),
+                        Tappable::Select(TapScope::Menu, idx),
+                    ))
+                        .with_children(|b| {
+                            let mut img = ImageNode::new(icons.get(images, *it));
+                            if !known {
+                                img.color = Color::srgba(0.0, 0.0, 0.0, 0.75);
+                            }
+                            b.spawn((img, Node { width: px(32), height: px(32), ..default() }));
+                        });
+                }
+            });
+        }
+    });
+    // (the marked page: its name, or for an unknown one a hint where to look)
+    if let Some(it) = pages.get(cursor) {
+        if game.seen.contains(it) {
+            p.spawn(text(ga, format!("{} – {}", it.name(), it.def().desc), FontKind::Ui, 16.0, CREAM));
+        } else {
+            p.spawn(text(ga, format!("??? – Tipp: {}", crate::game::book::hint(*it)), FontKind::Ui, 16.0, CREAM_DIM));
+        }
+    }
+    p.spawn(text(ga, "Alles, was du erntest, findest, fängst, schürfst oder herstellst, kommt hinein.", FontKind::Ui, 14.0, CREAM_DIM));
+    hint_row(p, ga, device, &[(Btn::B, "Schließen")]);
 }
 
 /// Where a point of the island lies on the map (in pixels from its top left).
@@ -88,7 +140,7 @@ fn map_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, map: Opti
             let story = game.quests.story_ready.then(|| crate::game::quests::STORY.get(game.quests.story).map(|s| s.giver)).flatten();
             if let Some(out) = out {
                 for n in Npc::ALL {
-                    let wants = story == Some(n) || game.quests.board.iter().any(|q| q.accepted && q.giver == n && game.inv.count(q.item) >= q.count);
+                    let wants = story == Some(n) || game.favor_to_hand_in(n).is_some() || game.quests.board.iter().any(|q| q.accepted && q.giver == n && game.inv.count(q.item) >= q.count);
                     let met = game.bonds.get(&n).is_some_and(|b| b.met);
                     if !wants && met {
                         continue;
@@ -272,6 +324,8 @@ fn menu_input(
                         controls.force(Btn::A);
                     }
                     ms.craft = t.index;
+                } else if ms.tab == T_BOOK {
+                    ms.book = t.index;
                 } else if ms.tab == T_SKILLS {
                     if ms.talent == t.index {
                         controls.force(Btn::A);
@@ -349,6 +403,19 @@ fn menu_input(
             }
             if controls.confirm() {
                 cmds.write(PlayerCommand(Cmd::Craft(RECIPES[ms.craft].out)));
+                ms.dirty = true;
+            }
+        }
+        T_BOOK => {
+            let n = crate::game::book::pages().len();
+            match nav {
+                Some(Nav::Up) => ms.book = (ms.book + n - BOOK_COLS.min(n)) % n,
+                Some(Nav::Down) => ms.book = (ms.book + BOOK_COLS) % n,
+                Some(Nav::Left) => ms.book = (ms.book + n - 1) % n,
+                Some(Nav::Right) => ms.book = (ms.book + 1) % n,
+                None => {}
+            }
+            if nav.is_some() {
                 ms.dirty = true;
             }
         }
@@ -467,6 +534,7 @@ fn draw_menu(
                     }
                     T_CRAFT => craft_tab(p, &ga, &mut icons, &mut images, &game, ms.craft, device),
                     2 => journal_tab(p, &ga, &game, device),
+                    T_BOOK => book_tab(p, &ga, &mut icons, &mut images, &game, ms.book, device),
                     T_MAP => map_tab(p, &ga, &game, map.as_deref(), player.single().ok().map(|t| Vec2::new(t.translation.x, t.translation.z)), out.as_deref(), device),
                     T_SKILLS => {
                         p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(6), width: px(720), ..default() }).with_children(|c| {
@@ -618,6 +686,21 @@ fn journal_tab(p: &mut ChildSpawnerCommands, ga: &GameAssets, game: &Game, devic
             c.spawn(text(ga, format!("{} · {}/{} · Lohn {} · noch {}", r.text(), have.min(r.count), r.count, super::money(r.reward), if left == 1 { "1 Tag".to_string() } else { format!("{left} Tage") }), FontKind::Ui, 16.0, if have >= r.count { LEAF } else { CREAM }));
         }
         c.spawn(text(ga, format!("Erfüllte Bitten: {}", game.quests.requests_done), FontKind::Ui, 14.0, CREAM_DIM));
+        let favors = game.favors_open();
+        if !favors.is_empty() {
+            c.spawn(Node { height: px(6), ..default() });
+            c.spawn(text(ga, "Wünsche von Freunden", FontKind::Bold, 18.0, HONEY_HI));
+            for i in favors {
+                let f = &crate::game::friends::FAVORS[i];
+                let needs: Vec<String> = f.needs.iter().map(|(it, n)| format!("{}/{} {}", game.inv.count(*it).min(*n), n, it.name())).collect();
+                let ready = game.favor_ready(i);
+                c.spawn(text(ga, format!("{} ({}): {}", f.title, f.giver.name(), needs.join(", ")), FontKind::Ui, 16.0, if ready { LEAF } else { CREAM }));
+                c.spawn(text(ga, format!("   Lohn: {}", game.favor_reward_text(i)), FontKind::Ui, 14.0, HONEY));
+            }
+        } else if game.quests.favors_done.is_empty() {
+            c.spawn(Node { height: px(6), ..default() });
+            c.spawn(text(ga, "Ab drei Herzen bitten dich Freunde um einen Gefallen („Bitte“ über dem Kopf).", FontKind::Ui, 15.0, CREAM));
+        }
     });
     hint_row(p, ga, device, &[(Btn::B, "Schließen")]);
 }

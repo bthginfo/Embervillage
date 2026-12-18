@@ -307,8 +307,15 @@ pub fn near_thing(game: &Game, terrain: &Terrain, reach: &Reach, wild: &crate::w
     if pos.distance(HOUSE_DOOR) < 2.6 {
         return Some(Near::Door);
     }
-    let a = pos + facing.normalize_or_zero() * 1.6;
-    if terrain.height(a.x, a.y) < WATER_Y - 0.25 && pos.x < UNDER_X - 400.0 {
+    // (with the rod, water a few steps ahead counts: a shore is rarely straight; the can is filled right at the edge,
+    // so a bed by the pond can still be watered)
+    let rod = game.in_hand().is_some_and(|s| s.item == crate::game::items::Item::FishingRod);
+    let reach: &[f32] = if rod { &[1.6, 2.5, 3.4] } else { &[1.6] };
+    let wet = reach.iter().any(|d| {
+        let a = pos + facing.normalize_or_zero() * *d;
+        terrain.height(a.x, a.y) < WATER_Y - 0.25
+    });
+    if wet && pos.x < UNDER_X - 400.0 {
         return Some(Near::Water);
     }
     None
@@ -462,6 +469,10 @@ fn act(
                 p.x = Some("Aufheben".into());
             }
         }
+    }
+    // (food: one button is enough)
+    if p.x.is_some() && p.x == p.y {
+        p.x = None;
     }
     if *prompt != p {
         *prompt = p;

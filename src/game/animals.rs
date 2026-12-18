@@ -317,7 +317,7 @@ impl Game {
                 let id = self.new_animal(k, day);
                 let name = self.ranch.animals.last().map(|a| a.name.clone()).unwrap_or_default();
                 ev.push(Ev::Born(id));
-                ev.push(Ev::Note(format!("In der Nacht ist ein junges {} zur Welt gekommen: {name}!", k.def().name)));
+                ev.push(Ev::Note(format!("In der Nacht gab es Nachwuchs bei deinen Tieren ({}): {name}!", k.def().name)));
             }
         }
     }

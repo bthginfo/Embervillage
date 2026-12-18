@@ -2,6 +2,78 @@
 
 Jede Stufe wird von fünf synthetischen Testern geprüft (Game Tester, Game Dev, Publisher, Quest Dev, Pro Gamer), jeweils mit den Bot-Screenshots, dem Bot-Protokoll, dem Spielstand und dem Code. Ihre Befunde und was daraus wurde.
 
+## v1.5 – Runde auf dem Papier (2026-12-18)
+
+Grundlage: Code von 1.0 und der 1.5-Arbeitsstand, Bot-Bilder `home`, `work`, `mine`, `village`. Das Sammelbuch und das Tagebuch mit Wünschen wurden nur im Code geprüft, im Bot erst nach den Fixes (Lauf `friends`).
+
+### Spieletester
+- Die Wünsche der Freunde sind schön. Man merkt aber nicht, wann ein neuer Wunsch da ist: Es gibt keinen Hinweis und kein Zeichen über dem Kopf.
+- Heu kann man Marta im Gespräch immer noch nicht schenken.
+- Am Aushang gibt A eine angenommene Bitte sofort zurück, ohne Nachfrage.
+- Im Sammelbuch stehen keine Namen, und es gibt keine Tipps für dunkle Felder.
+- „Hat dir etwas vor die Tür gelegt“ stimmt nicht, das Geschenk liegt im Rucksack.
+- Ebene 50 heißt „ganz unten“, aber die Leiter geht weiter.
+- Wer nach 1 Uhr in der Mine umfällt, fällt um 2 Uhr gleich noch einmal um.
+- Am Hofteich verdecken Bäume die Figur. Die Mine ist sehr dunkel.
+
+### Spieleentwickler
+- Erfüllte Wünsche werden als Platz in der Liste gespeichert. Ändert sich die Liste später, sind alte Spielstände kaputt. Es braucht eine feste Kennung.
+- Bei alten Spielständen ist das Sammelbuch leer. Beim Laden kommt dann eine Flut von Hinweisen, und die Hinweisliste räumt in einem Bild nur einen alten Hinweis weg.
+- Geräte nehmen die Ware aus dem ganzen Rucksack, die Qualität des Ergebnisses kommt aber vom Stapel in der Hand. Das ist ein Gold-Trick.
+- Die Gießkanne füllt jetzt auch auf, wenn man vor einem Beet am Teichrand steht.
+- Der Kampf liegt weiter in der Darstellung, nicht im Spielmodul.
+
+### Publisher
+- Version 1.5 liefert, was 1.0 fehlte: Gründe, ins Dorf zu gehen, und ein Ziel für das lange Spiel.
+- Ein neuer Wunsch braucht einen eigenen Moment im Spiel, zum Beispiel ein Banner.
+- Goldflosse und die Kiste der Bergleute eignen sich gut für Bilder.
+- Für einen Store fehlen weiter: englische Texte, App-Symbol, Datenschutz und ein eigener Schlüssel.
+
+### Quest-Designer
+- Albrecht und Lina haben nur einen Wunsch, alle anderen zwei.
+- Belohnungsrezepte laufen oft ins Leere, weil man sie schon kennt oder im Wirtshaus kaufen kann.
+- Selmas Morchel-Text, Kunos Bäche, Oles „auf die Karte setzen“ und Brunos „Glutgestein“ widersprechen dem Spiel.
+- Oles Eintopf hängt an der Frühlingskartoffel.
+- Wünsche in der Ich-Form klingen wärmer. Ab 7 Herzen passiert nichts mehr.
+
+### Profi-Spieler
+- Gold-Trick: Mit einer Gold-Beere in der Hand gibt es beliebig viel Gold-Marmelade, ebenso mit Milch und Wolle.
+- Melone und Kürbis verlieren im Einmachglas an Wert.
+- Kisten-Rausch bis Ebene 50 in den ersten Wochen: bringt viel, ist aber Balance und kein Fehler.
+
+### Was daraus wurde (v1.5)
+
+- **Behoben:**
+  - Geräte nehmen zuerst die Ware aus der Hand, und das Ergebnis bekommt die schlechteste eingesetzte Qualität. Damit ist der Gold-Trick weg.
+  - Heu lässt sich im Gespräch verschenken.
+  - Wünsche haben feste Kennungen.
+  - Alte Spielstände füllen das Sammelbuch aus Rucksack und Truhen, ohne Flut von Hinweisen. Mehrere neue Seiten werden als ein Hinweis gemeldet, und die Hinweisliste bleibt bei vier.
+  - Wer nach 1 Uhr in der Mine umfällt, wird direkt ins Bett gebracht. Es gibt nur eine Strafe.
+  - Die Gießkanne füllt nur direkt am Ufer auf. Nur die Angel reicht weiter.
+- **Neue Wünsche sind sichtbar:**
+  - Ein Banner sagt „Kuno hat eine Bitte an dich“.
+  - Über dem Kopf steht ein rosa „(Bitte)“.
+  - Das Tagebuch erklärt, ab wann Freunde fragen.
+- **Belohnungen:**
+  - Gespräch und Tagebuch zeigen den Lohn.
+  - Wer das Rezept schon kennt, bekommt stattdessen zwei Portionen.
+- **Sammelbuch:**
+  - Der Reiter heißt „Sammelbuch“.
+  - Mit dem Cursor sieht man den Namen und die Beschreibung, bei unbekannten Seiten einen Tipp.
+- **Texte:** Alle Wünsche stehen in der Ich-Form. Korrigiert sind Morchel (Frühling und Herbst), Forelle (Teich, See, Meer), Pilzpfanne, Gläser, Dorffest statt Erntefest, Goldflosse (ab Angeln Stufe 5), Brunos Glutkern, „Nachwuchs bei deinen Tieren“, „hat dir heute früh etwas geschenkt“ und „Auf Ebene 50“.
+- **Neue Wünsche:** Albrecht (Glocke, 2 Goldbarren) und Lina (Honig für Oma).
+- **Gleichgewicht:**
+  - Am Aushang gibt es keine langsamen Pflanzen mehr in den letzten 10 Tagen einer Jahreszeit.
+  - Fischeintopf braucht Mehl statt Kartoffel, das geht das ganze Jahr.
+  - Melone und Kürbis kommen nicht mehr ins Einmachglas. Sie bringen frisch mehr ein.
+- **Rückfrage:** Am Aushang kommt vor dem Zurückgeben die Frage „Wirklich zurückgeben?“.
+- **Verschoben:**
+  - Kampf ins Spielmodul (v2).
+  - Bäume, die die Figur verdecken, durchsichtig machen (v2).
+  - Hellere Mine (v2).
+  - Herzen 7–10 mit Ereignissen und Festen (v2).
+  - Store-Vorbereitung (nur auf Anweisung).
+
 ## v1.0 – Runde auf dem Papier (2026-12-18)
 
 Grundlage: Code in `src/game/` und der Darstellung, Bot-Bilder aus Dorf und Mine (Haus-Bilder lagen noch nicht vor). Gespielter Verlauf: Tag 1 mit 500 T und 15 Rübensamen, erste Ernte an Tag 5, Ende Woche 1 etwa 2.000–3.000 T, Ende Saison 1 etwa 15.000–25.000 T (reicht für Hühnerstall und Kupferwerkzeug, Hausausbau gegen Ende). Mit Angeln oder Einmachgläsern ging alles drei- bis fünfmal schneller.

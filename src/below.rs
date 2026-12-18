@@ -258,8 +258,10 @@ fn move_player_with_floor(mut events: MessageReader<GameEvent>, shown: Res<Shown
 
 /// The creatures: they wait, notice the player, come and bite.
 #[allow(clippy::too_many_arguments)]
-fn foes_act(time: Res<Time>, mut cmds: MessageWriter<PlayerCommand>, player: Query<&Transform, (With<Player>, Without<FoeBody>)>, mut q: Query<(&mut Transform, &mut FoeBody, &mut AnimCtl)>) {
+fn foes_act(time: Res<Time>, mut cmds: MessageWriter<PlayerCommand>, player: Query<&Transform, (With<Player>, Without<FoeBody>)>, mut q: Query<(&mut Transform, &mut FoeBody, &mut AnimCtl)>, mut grace: Local<f32>) {
     let dt = time.delta_secs().min(0.05);
+    // (after a bite the player has a moment's grace: no two bites at once)
+    *grace = (*grace - dt).max(0.0);
     let Ok(ptf) = player.single() else { return };
     let pp = flat(ptf.translation);
     for (mut tf, mut fb, mut anim) in &mut q {
@@ -288,8 +290,9 @@ fn foes_act(time: Res<Time>, mut cmds: MessageWriter<PlayerCommand>, player: Que
         if l > 1e-3 && l < 10.0 {
             tf.rotation = Quat::from_rotation_y(to.x.atan2(to.y));
         }
-        if l < 1.3 && fb.bite <= 0.0 {
+        if l < 1.3 && fb.bite <= 0.0 && *grace <= 0.0 {
             fb.bite = 1.3;
+            *grace = 0.9;
             anim.trigger(Anim::Stab);
             cmds.write(PlayerCommand(Cmd::Hurt(d.dmg)));
         }

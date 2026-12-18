@@ -37,8 +37,8 @@ Nebenkreise: Sammeln (Beeren, Pilze, Muscheln), Holz und Stein (Bäume, Felsen),
 | Haus betreten und einrichten, Möbel kaufen und bauen | v1.0 |
 | Hof-Ausbau (Scheune, Stall, Gewächshaus, Haus größer) | v1.0 |
 | Angeln, Truhen, Geräte (Einmachglas, Käsepresse, Webstuhl, Mühle, Ofen, Bienen), Karte | v1.0 |
-| Quest-Ketten der Bewohner, mehr Mine (Tiefe, Endgegner), Sammelbuch | v1.5 |
-| Feste, Geschenke, Herzensereignisse | v2 |
+| Wünsche der Freunde (3 und 6 Herzen), Sammelbuch, tiefe Mine mit Kiste auf Ebene 50 | v1.5 |
+| Feste, Herzensereignisse (Herzen 7–10), Kampf im Spielmodul, Endgegner | v2 |
 
 ## Steuerung
 

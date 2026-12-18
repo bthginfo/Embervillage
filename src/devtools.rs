@@ -174,6 +174,27 @@ fn setup_work(g: &mut Game) {
     }
 }
 
+fn befriend_kuno(g: &mut Game) {
+    use crate::game::items::{Item, Stack};
+    let b = g.bonds.entry(crate::game::village::Npc::Kuno).or_default();
+    b.met = true;
+    b.points = 3 * crate::game::village::HEART;
+    let _ = g.inv.add(Stack::new(Item::Trout, 2));
+}
+
+/// A few pages of the collection book filled (the third one known, so both kinds of page show).
+fn fill_book(g: &mut Game) {
+    let pages = crate::game::book::pages();
+    g.seen.insert(pages[3]);
+    g.seen.insert(pages[0]);
+}
+
+/// Kuno a talk short of three hearts: talking to him brings his first wish.
+fn almost_kuno(g: &mut Game) {
+    befriend_kuno(g);
+    g.bonds.entry(crate::game::village::Npc::Kuno).or_default().points -= 5;
+}
+
 fn finish_work(g: &mut Game) {
     for w in g.farm.work.values_mut() {
         w.ready = 0;
@@ -315,6 +336,36 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.5, Quit),
             ]
         }
+        "friends" => {
+            use crate::game::village::Npc;
+            vec![
+                (2.0, Clock(10 * 60)),
+                (0.3, Edit(almost_kuno)),
+                (0.5, Meet(Npc::Kuno)),
+                (2.5, Shot("f01_kuno")),
+                (0.3, Press(Btn::A)),
+                (0.8, Shot("f02_banner")),
+                (1.5, Shot("f03_talk")),
+                (0.3, Press(Btn::Up)),
+                (0.3, Press(Btn::Up)),
+                (0.3, Press(Btn::A)),
+                (1.5, Shot("f04_favor")),
+                (0.3, Press(Btn::B)),
+                (0.5, Edit(fill_book)),
+                (0.5, Press(Btn::Select)),
+                (0.4, Press(Btn::RB)),
+                (0.3, Press(Btn::Right)),
+                (0.3, Press(Btn::Right)),
+                (1.5, Shot("f05_book")),
+                (0.3, Press(Btn::Right)),
+                (1.5, Shot("f06_book_known")),
+                (0.4, Press(Btn::LB)),
+                (0.4, Press(Btn::LB)),
+                (1.5, Shot("f07_journal")),
+                (0.5, Log),
+                (0.5, Quit),
+            ]
+        }
         "work" => {
             use crate::world::layout::{tile_center, FARM_POND};
             let (chest, jar) = work_tiles();
@@ -344,8 +395,14 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (7.0, Shot("w09_bite")),
                 (0.1, Press(Btn::A)),
                 (1.5, Shot("w10_catch")),
+                (0.3, Edit(befriend_kuno)),
                 (0.3, Press(Btn::Select)),
                 (1.5, Shot("w11_map")),
+                (0.4, Press(Btn::RB)),
+                (1.5, Shot("w12_book")),
+                (0.4, Press(Btn::LB)),
+                (0.4, Press(Btn::LB)),
+                (1.5, Shot("w13_journal")),
                 (0.5, Log),
                 (0.5, Quit),
             ]
@@ -410,6 +467,8 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
                 (0.4, Press(Btn::RB)),
                 (0.4, Press(Btn::RB)),
                 (1.2, Shot("m14b_map")),
+                (0.4, Press(Btn::RB)),
+                (1.2, Shot("m14c_book")),
                 (0.4, Press(Btn::RB)),
                 (1.2, Shot("m15_talent")),
                 (0.3, Press(Btn::A)),

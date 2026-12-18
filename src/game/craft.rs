@@ -43,7 +43,7 @@ pub const RECIPES: &[Recipe] = &[
 
 impl Recipe {
     pub fn known(&self, g: &Game) -> bool {
-        self.learn.is_none_or(|(s, l)| g.skills.level(s) >= l)
+        self.learn.is_none_or(|(s, l)| g.skills.level(s) >= l) || g.learned.contains(&self.out)
     }
     /// What it needs for this player (a thrifty one needs less wood and stone).
     pub fn needs_for(&self, g: &Game) -> Vec<(Item, u32)> {

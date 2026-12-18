@@ -171,6 +171,9 @@ fn show_toasts(
     };
     let mut count = kids.map(|k| k.len()).unwrap_or(0);
     let mut last: Vec<String> = Vec::new();
+    // (the oldest toasts still standing, removed in order when the list is full)
+    let mut oldest: std::collections::VecDeque<Entity> = kids.map(|k| k.iter().collect()).unwrap_or_default();
+    let mut added: std::collections::VecDeque<Entity> = Default::default();
     if let Some(k) = kids {
         for c in k.iter() {
             if let Ok(ch) = texts.get(c) {
@@ -222,8 +225,8 @@ fn show_toasts(
                 }
                 last.push(t.text.clone());
                 if count >= 4 {
-                    if let Some(first) = kids.and_then(|k| k.first()) {
-                        commands.entity(*first).despawn();
+                    if let Some(first) = oldest.pop_front().or_else(|| added.pop_front()) {
+                        commands.entity(first).despawn();
                     }
                     count -= 1;
                 }
@@ -232,8 +235,9 @@ fn show_toasts(
                     ToastKind::Error => (Color::srgba(0.42, 0.12, 0.1, 0.92), Color::srgb(1.0, 0.9, 0.85)),
                     _ => (WOOD_SOFT, CREAM),
                 };
+                let mut new_e = None;
                 commands.entity(list_e).with_children(|p| {
-                    p.spawn((
+                    new_e = Some(p.spawn((
                         Node { padding: UiRect::axes(px(16), px(7)), border_radius: BorderRadius::all(px(12)), max_width: px(620), ..default() },
                         BackgroundColor(bg),
                         ToastLife { t: 0.0, max: if t.kind == ToastKind::Error { 3.2 } else { 2.8 } },
@@ -241,8 +245,10 @@ fn show_toasts(
                     ))
                     .with_children(|p| {
                         p.spawn(text(&ga, t.text.clone(), FontKind::Ui, 17.0, col));
-                    });
+                    })
+                    .id());
                 });
+                added.extend(new_e);
             }
         }
     }
