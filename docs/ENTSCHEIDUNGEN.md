@@ -2,6 +2,7 @@
 
 Neueste oben. Jede mit Datum, Anlass und (wo vorhanden) den Worten des Nutzers.
 
+- 2026-12-18 **Technik-Runde**: „Und jetzt nochmal grundlegend alles optimieren“, danach „Weiter“ → 3.1.2 (Größe, Start, Arbeit je Bild) und 3.1.3 (Grafik-Einstellung, Automatik). Eigene Wahl (gemeldet): Das Handy bleibt bei „Hoch“ als Standard; nur wenn das Gerät nicht mitkommt, vereinfacht das Spiel von selbst. Gras, Blätter und Leuchten bleiben sonst unverändert, bis der Nutzer anders entscheidet.
 - 2026-12-18 **Politur 3.1**: „Okay mir fehlt so bisschen Story und an die Hand nehmen, und gameplay ist auxh noch nicht so geil und HUD und wie die items aussehen im Menü und taskbar usw. Einfach das ganze game nochmal richtig polishen bitte“ → Runde 3.1: Geschichte, Führung, Spielgefühl, HUD, Symbole.
 - 2026-12-18 **Geschichte**: Der Nutzer wählte „Das Glutlicht“: Der alte Leuchtturm von Glimmbach ist erloschen; mit den Dorfbewohnern bringt man das Licht zurück, in Kapiteln (Hof, Dorf, Insel/Mine, Leuchtturm). Umsetzung: Einleitung in vier Seiten, vier Kapitel mit Abschluss-Seiten, das Glutherz aus der Kiste der Bergleute (Ebene 50), Leuchtturm an der Nordküste mit vier Zuständen.
 - 2026-12-18 **Führung**: Der Nutzer wählte „Geführter erster Tag“: Schritt für Schritt (hacken, säen, gießen) mit Zielanzeige oben links, Pfeil zum Ziel und Häkchen; danach immer ein sichtbares Ziel mit Wegweiser.

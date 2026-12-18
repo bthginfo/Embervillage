@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.3 (2026-12-18)
+
+- Menü → Spiel: neue Einstellung „Grafik: Hoch / Mittel / Niedrig“
+- Kommt das Gerät nicht mit, vereinfacht das Spiel das Bild von selbst (erst gröbere Auflösung, dann ohne Leuchten, dann eine Grafikstufe tiefer mit Hinweis)
+
 ## 3.1.2 (2026-12-18)
 
 - APK deutlich kleiner: 431 nie benutzte Dateien entfernt (38 MB weniger Inhalt)

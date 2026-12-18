@@ -275,6 +275,17 @@ fn deep(g: &mut Game) {
 fn plan(name: &str) -> Vec<(f32, Do)> {
     use Do::*;
     match name {
+        "look" => vec![
+            (1.0, Press(Btn::Start)),
+            (0.6, Press(Btn::LB)),
+            (1.0, Shot("k01_game_tab")),
+            (0.4, Press(Btn::Down)),
+            (0.4, Press(Btn::A)),
+            (1.0, Shot("k02_look_changed")),
+            (0.3, Press(Btn::B)),
+            (0.3, Log),
+            (0.5, Quit),
+        ],
         "story" => {
             use crate::world::layout::LIGHTHOUSE;
             vec![

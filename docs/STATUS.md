@@ -87,11 +87,14 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
   - Weniger Arbeit in jedem Bild: Der Touch-Stick, die Namensschilder und die Zieltafel schreiben nur noch, wenn sich etwas geändert hat (sonst legte sich die ganze Oberfläche jedes Bild neu aus). Das Ziel wird nur neu berechnet, wenn im Spiel etwas geschah.
   - Android-Bau mit voller Optimierung über das ganze Programm (kleiner, etwas schneller; der Bau dauert länger).
   - Ein Test prüft, dass jeder Klang seine Datei hat.
+- **v3.1.3** Grafik-Einstellung und Automatik
+  - Menü → „Spiel“ hat jetzt „Grafik: Hoch / Mittel / Niedrig“ (vorher gab es keine Einstellung dafür). Auflösung und Leuchten ändern sich sofort, Gras und Bäume nach dem nächsten Laden.
+  - Kommt ein Android-Gerät nicht mit (unter 45 Bildern pro Sekunde über zweimal 6 Sekunden), vereinfacht das Spiel von selbst: erst gröbere Auflösung, dann noch gröber und ohne Leuchten, dann die nächst niedrigere Grafikstufe mit Hinweis. Ein Bildschirm, der selbst nur 30 Bilder zeigt (Stromsparen), löst nichts aus. Zurück geht es nur über das Menü.
 
 ## Offen / bekannt
 
 - Tags `v*` lassen sich aus dieser Umgebung nicht pushen (nur der Arbeitszweig). APKs: Workflow „Android APK“ von Hand starten (Artefakte), oder Tag selbst setzen.
-- Leistung, noch nicht angefasst (aus der Prüfung 3.1.2, würde das Aussehen ändern oder braucht ein Gerät zum Messen): Gras auf „Hoch“ (Handy-Standard) zeichnet rund 2,4 Mio. Eckpunkte, Blätter sind im Shader teuer, Leuchten (Bloom) läuft auf dem Handy mit. In den Einstellungen bringt „Mittel“ deutlich mehr Bilder pro Sekunde.
+- Leistung, noch nicht angefasst (aus der Prüfung 3.1.2, würde das Aussehen ändern oder braucht ein Gerät zum Messen): Gras auf „Hoch“ (Handy-Standard) zeichnet rund 2,4 Mio. Eckpunkte, Blätter sind im Shader teuer, Leuchten (Bloom) läuft auf dem Handy mit. Im Menü → „Spiel“ → Grafik bringt „Mittel“ deutlich mehr Bilder pro Sekunde; die Automatik (3.1.3) fängt schwache Geräte ab.
 - Startbildschirm-Symbole sind noch die von Emberwake.
 - Baumstämme zwischen Kamera und Figur verdecken sie manchmal (Kronen werden ausgeblendet, Häuser ziehen die Kamera heran).
 - Absagen der Läden klingen je nach Ort etwas anders (Zeiten stimmen).
@@ -99,5 +102,5 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
 
 ## Tests
 
-- `cargo test`: 113 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit, gemaltes Herz, jedes Zeichen der Spieltexte ist in den Schriften).
+- `cargo test`: 114 Tests grün (Spiellogik inkl. Mine, Kampf, Talente, Tiere, Schmied, Haus, Kochen, Geräte, Truhen, Angeln, Fundkiste, Geschichte; Symbole, Welt, Bewohner, Speichern, Wünsche, Sammelbuch, alte Spielstände, Aushang, Feste, Herzensszenen, Kampf, Glutwächter, Wächter und Kiste auf freiem Boden, Mine-Ansicht aus dem Spielmodul, Festregeln, Textprüfung: Anführungszeichen, Albrecht siezt, Zeilenlänge; Jahres-Test über zwei Jahre mit Speichern/Laden und Bilanz, kaputter Spielstand, Kamera an Häusern und am Brunnen, Martas Öffnungszeit, gemaltes Herz, jedes Zeichen der Spieltexte ist in den Schriften).
 - Bots `farm`, `village`, `mine`, `home`, `work`, `friends`, `fest`, `guard`, `story` mit Screenshots geprüft.

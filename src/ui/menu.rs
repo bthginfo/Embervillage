@@ -319,6 +319,7 @@ fn menu_input(
     session: Res<Session>,
     mut toasts: MessageWriter<super::Toast>,
     time: Res<Time<Real>>,
+    mut settings: ResMut<crate::settings::Settings>,
 ) {
     if *open != OpenPanel::Menu {
         return;
@@ -461,13 +462,27 @@ fn menu_input(
             }
         }
         T_SYS => {
-            if let Some(Nav::Up | Nav::Down) = nav {
-                ms.sys = 1 - ms.sys.min(1);
-                ms.dirty = true;
+            match nav {
+                Some(Nav::Up) => {
+                    ms.sys = (ms.sys.min(2) + 2) % 3;
+                    ms.dirty = true;
+                }
+                Some(Nav::Down) => {
+                    ms.sys = (ms.sys.min(2) + 1) % 3;
+                    ms.dirty = true;
+                }
+                _ => {}
             }
             if controls.confirm() {
                 if ms.sys == 0 {
                     close(&mut open, &mut next_play);
+                } else if ms.sys == 1 {
+                    // (the look of the world: finer or faster; what the game eased by itself starts afresh)
+                    settings.quality = settings.quality.prev();
+                    settings.ease = 0;
+                    settings.save();
+                    toasts.write(super::Toast::info("Gras und Bäume ändern sich ganz erst nach dem nächsten Laden des Hofs."));
+                    ms.dirty = true;
                 } else {
                     crate::session::save_now(&game, &session, &mut toasts);
                     *open = OpenPanel::None;
@@ -489,6 +504,7 @@ fn draw_menu(
     mut icons: ResMut<Icons>,
     mut images: ResMut<Assets<Image>>,
     old: Query<Entity, With<MenuRoot>>,
+    settings: Res<crate::settings::Settings>,
     (map, player, out): (Option<Res<crate::world::MapImage>>, Query<&Transform, With<crate::player::Player>>, Option<Res<crate::npcview::Outskirts>>),
 ) {
     let want = *open == OpenPanel::Menu;
@@ -615,7 +631,8 @@ fn draw_menu(
                     }
                     _ => {
                         p.spawn(Node { flex_direction: FlexDirection::Column, row_gap: px(10), width: px(420), align_items: AlignItems::Stretch, ..default() }).with_children(|c| {
-                            for (i, label) in ["Weiterspielen", "Speichern & zum Titel"].iter().enumerate() {
+                            let look = format!("Grafik: {}", settings.quality.label());
+                            for (i, label) in ["Weiterspielen", look.as_str(), "Speichern & zum Titel"].iter().enumerate() {
                                 let sel = ms.sys == i;
                                 c.spawn((
                                     Node { padding: UiRect::axes(px(18), px(12)), border: UiRect::all(px(2)), border_radius: BorderRadius::all(px(12)), justify_content: JustifyContent::Center, ..default() },
@@ -627,6 +644,7 @@ fn draw_menu(
                                     b.spawn(text(&ga, *label, FontKind::Bold, 19.0, CREAM));
                                 });
                             }
+                            c.spawn(text(&ga, "Grafik: „Hoch“ ist am schönsten, „Mittel“ und „Niedrig“ laufen flüssiger und schonen den Akku.", FontKind::Ui, 14.0, CREAM_DIM));
                             c.spawn(text(&ga, "Jeden Morgen wird automatisch gespeichert.", FontKind::Ui, 14.0, CREAM_DIM));
                         });
                         hint_row(p, &ga, device, &[(Btn::A, "Auswählen"), (Btn::B, "Schließen")]);

@@ -56,6 +56,9 @@ pub struct Settings {
     /// culling; the default on Android), 1 Bevy's own choice for the device (the default elsewhere), 2 on the CPU.
     /// Takes effect after a restart.
     pub render_path: u8,
+    /// How far the game has eased the picture by itself because the device could not keep up (see
+    /// `render_scale::ease`): 0 not at all, 1 a little coarser, 2 coarser and without glow.
+    pub ease: u8,
 }
 
 impl Default for Settings {
@@ -85,6 +88,7 @@ impl Default for Settings {
             auto_loot: true,
             auto_attack: true,
             render_path: if crate::platform::android_like() { 0 } else { 1 },
+            ease: 0,
         }
     }
 }

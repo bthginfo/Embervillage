@@ -53,7 +53,8 @@ fn apply_camera_quality(mut commands: Commands, settings: Res<Settings>, cams: Q
     }
     let android = crate::platform::android_like();
     for (e, has_bloom) in &cams {
-        let want_bloom = settings.quality == Quality::High;
+        // (no glow where the game had to ease its picture twice: see `render_scale::ease`)
+        let want_bloom = settings.quality == Quality::High && settings.ease < 2;
         let mut ec = commands.entity(e);
         if want_bloom && !has_bloom {
             ec.insert((Hdr, Bloom { intensity: 0.12, ..Bloom::NATURAL }, Tonemapping::None));

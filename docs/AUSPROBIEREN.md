@@ -2,12 +2,17 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v3.1.3 – Grafik-Einstellung und Automatik
+
+1. Menü öffnen, ganz rechts „Spiel“: Dort steht „Grafik: Hoch“. Antippen (oder A) schaltet auf Mittel, Niedrig und wieder Hoch.
+2. Ruckelt es auf deinem Gerät, wird das Bild nach etwa 20 Sekunden von selbst etwas gröber. Reicht das nicht, stellt das Spiel die Grafik eine Stufe herunter und sagt es dir.
+3. Willst du die volle Pracht zurück: im Menü wieder „Hoch“ wählen.
+
 ## v3.1.2 – Technik-Runde
 
 1. Die APK ist deutlich kleiner; das Spiel startet schneller bis zum Titel.
 2. Achte beim Laufen mit dem Touch-Stick im Dorf darauf, ob es flüssiger ist als vorher.
 3. Musik: Beim Wechsel in eine neue Gegend kann das Stück einen Augenblick später einsetzen (es wird erst dann gelesen).
-4. Wenn es auf deinem Handy ruckelt: Menü → Spiel → Qualität „Mittel“ ausprobieren und mir sagen, wie es aussieht und läuft.
 
 ## v3.1 (3.1.1) – Das Glutlicht, geführter Start, Politur
 
