@@ -92,6 +92,8 @@ fn press(at: &mut AutoTest, b: Btn) {
 enum Do {
     Shot(&'static str),
     Press(Btn),
+    /// keep a button down this long
+    Hold(Btn, f32),
     Slot(usize),
     Walk(Vec2, f32),
     Cmd(Cmd),
@@ -155,6 +157,18 @@ fn beacon_ready(g: &mut Game) {
         g.inv.add(Stack::new(it, n));
     }
     g.clock = 21 * 60;
+}
+
+/// A stone on every free tile of the field before the house.
+fn stones_all_around(g: &mut Game) {
+    for x in 40..90 {
+        for y in 2..30 {
+            let t = (x, y);
+            if g.farm.tillable(t) && !g.farm.soil.contains_key(&t) && !g.farm.objs.contains_key(&t) {
+                g.farm.objs.insert(t, crate::game::farm::Obj::Stone);
+            }
+        }
+    }
 }
 
 fn select_sword(g: &mut Game) {
@@ -283,6 +297,23 @@ fn plan(name: &str) -> Vec<(f32, Do)> {
             (0.4, Press(Btn::A)),
             (1.0, Shot("k02_look_changed")),
             (0.3, Press(Btn::B)),
+            (0.3, Log),
+            (0.5, Quit),
+        ],
+        // held buttons and the tool that comes to hand by itself
+        "flow" => vec![
+            (1.0, Slot(0)),
+            (0.5, Hold(Btn::X, 7.0)),
+            (0.1, Walk(Vec2::new(0.0, -0.45), 7.0)),
+            (8.0, Shot("f01_row_hoed")),
+            (0.3, Expect("a held hoe works on, tile after tile", |g| g.farm.soil.len() >= 3)),
+            (0.3, Edit(stones_all_around)),
+            (0.5, Slot(0)),
+            (0.5, Hold(Btn::X, 6.0)),
+            (0.1, Walk(Vec2::new(0.6, 0.0), 6.0)),
+            (7.0, Shot("f02_stones_broken")),
+            (0.3, Expect("the pickaxe came to hand for the stones", |g| g.in_hand().is_some_and(|s| s.item == crate::game::items::Item::Pickaxe))),
+            (0.3, Expect("stones were broken", |g| g.inv.count(crate::game::items::Item::Stone) >= 2)),
             (0.3, Log),
             (0.5, Quit),
         ],
@@ -748,6 +779,7 @@ fn drive(
             match what {
                 Do::Shot(n) => shot(&mut commands, &mut at, n),
                 Do::Press(b) => press(&mut at, *b),
+                Do::Hold(b, secs) => at.hold.push((*b, *secs)),
                 Do::Slot(i) => at.slot = Some(*i),
                 Do::Walk(dir, secs) => {
                     at.move_axis = *dir;

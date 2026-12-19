@@ -372,8 +372,13 @@ pub fn near_thing(game: &Game, terrain: &Terrain, reach: &Reach, wild: &crate::w
     None
 }
 
-#[allow(clippy::too_many_arguments)]
-#[allow(clippy::field_reassign_with_default)]
+/// A held button starts to repeat after this long.
+const HOLD_AFTER: f32 = 0.22;
+/// How long a swing of a tool, and a reach of the hand (sowing, harvesting), hold the figure in place.
+const SWING_SECS: f32 = 0.3;
+const REACH_SECS: f32 = 0.18;
+
+#[allow(clippy::too_many_arguments, clippy::field_reassign_with_default)]
 fn act(
     mut controls: ResMut<Controls>,
     terrain: Res<Terrain>,
@@ -387,7 +392,12 @@ fn act(
     wild: Res<crate::wildview::WildShown>,
     cave: Res<crate::below::Shown>,
     (ranch, mut fishing): (Res<crate::ranchview::RanchShown>, ResMut<crate::fishing::Fishing>),
+    (time, mut held): (Res<Time>, Local<[f32; 2]>),
 ) {
+    // (how long A and X have been held: a held button goes on working, tile after tile)
+    for (i, b) in [Btn::A, Btn::X].into_iter().enumerate() {
+        held[i] = if controls.pressed(b) { held[i] + time.delta_secs() } else { 0.0 };
+    }
     let Ok((tf, mv)) = q.single_mut() else { return };
     let pos = flat(tf.translation);
     let facing = mv.facing;
@@ -422,6 +432,22 @@ fn act(
     let hand = game.in_hand().map(|s| s.item);
     let ahead = farm::tile_ahead(pos, facing);
     // what the buttons would do
+    // (the right tool for what is in the way comes to hand by itself, if it is in the row of ten)
+    let want = if cave_rock.is_some() {
+        Some(Item::Pickaxe)
+    } else if let Some(w) = wild_tool {
+        w.node.tool()
+    } else if farm::on_farm(ahead) && game.mine.floor == 0 && !game.inside {
+        game.farm.objs.get(&ahead).filter(|o| !matches!(o, farm::Obj::Placed(_))).and_then(|o| o.needs())
+    } else {
+        None
+    };
+    let auto_slot = match (hand, want) {
+        (Some(h), Some(w)) if h != w && h.is_tool() && h != Item::FishingRod => game.inv.slots.iter().take(crate::game::HOTBAR).position(|s| s.is_some_and(|s| s.item == w)),
+        _ => None,
+    };
+    // (what the X button will work with)
+    let tool = if auto_slot.is_some() { want } else { hand };
     let mut p = Prompt::default();
     p.a = near.map(|n| match n {
         Near::Bin => "Versandkiste".to_string(),
@@ -487,7 +513,7 @@ fn act(
     if near == Some(Near::Water) && hand != Some(Item::WateringCan) {
         p.a = None;
     }
-    p.x = hand.map(|h| match h {
+    p.x = tool.map(|h| match h {
         Item::Hoe => "Hacken".into(),
         Item::WateringCan => format!("Gießen ({}/{})", game.water, game.can_capacity()),
         Item::FishingRod if near == Some(Near::Water) => "Angeln".into(),
@@ -543,7 +569,16 @@ fn act(
     if mv.busy > 0.0 {
         return;
     }
-    if controls.just_pressed(Btn::A) {
+    // (held, A goes on harvesting and picking up; nothing else: a door or a talk is opened by a press)
+    let a_again = held[0] > HOLD_AFTER
+        && !controls.just_pressed(Btn::A)
+        && match near {
+            // (only where it would give something: a full backpack is said once, not over and over)
+            Some(Near::Crop(t)) => game.clone().apply(Cmd::Harvest(t)).is_ok(),
+            Some(Near::Wild(w)) => w.node == Node::Forage && game.clone().apply(Cmd::Gather { spot: w.id, habitat: w.habitat, node: w.node }).is_ok(),
+            _ => false,
+        };
+    if controls.just_pressed(Btn::A) || a_again {
         controls.consume(Btn::A);
         match near {
             Some(Near::Crop(t)) => {
@@ -627,8 +662,33 @@ fn act(
             _ => {}
         }
     }
-    if controls.just_pressed(Btn::X) {
+    // (held, X goes on with the tool or the seeds, but only where that does something: no words of refusal, no
+    // wasted swing; food, the rod and furniture are never repeated)
+    let x_again = held[1] > HOLD_AFTER && !controls.just_pressed(Btn::X) && hand.is_some_and(|h| (h.is_tool() && h != Item::FishingRod) || h.crop().is_some());
+    if controls.just_pressed(Btn::X) || x_again {
         controls.consume(Btn::X);
+        let mut sim = None;
+        if let Some(i) = auto_slot {
+            if !x_again {
+                cmds.write(PlayerCommand(Cmd::Select(i)));
+            }
+            let mut g = game.clone();
+            g.selected = i;
+            sim = Some(g);
+        }
+        let hand = tool;
+        // (a repeat is only sent if it would do something)
+        let mut send = |c: Cmd| {
+            if !x_again || sim.clone().unwrap_or_else(|| game.clone()).apply(c).is_ok() {
+                if x_again && sim.is_some() {
+                    cmds.write(PlayerCommand(Cmd::Select(sim.as_ref().map_or(game.selected, |g| g.selected))));
+                }
+                cmds.write(PlayerCommand(c));
+            }
+        };
+        if x_again && game.inside {
+            return;
+        }
         if let Some(Near::House(crate::houseview::HouseNear::Bed(c))) = near {
             if game.home.beds() > 1 {
                 cmds.write(PlayerCommand(Cmd::TakeFurniture(c)));
@@ -637,7 +697,7 @@ fn act(
         }
         match hand {
             Some(Item::WateringCan) if near == Some(Near::Water) => {
-                cmds.write(PlayerCommand(Cmd::Refill));
+                send(Cmd::Refill);
             }
             Some(Item::FishingRod) => {
                 if near == Some(Near::Water) {
@@ -645,7 +705,7 @@ fn act(
                 }
             }
             Some(Item::Pickaxe) if cave_rock.is_some() => {
-                cmds.write(PlayerCommand(Cmd::MineRock(cave_rock.expect("rock"))));
+                send(Cmd::MineRock(cave_rock.expect("rock")));
             }
             Some(_) if game.mine.floor > 0 => {
                 // (below the earth there is no field to work)
@@ -661,7 +721,7 @@ fn act(
             },
             Some(Item::Axe | Item::Pickaxe) if wild_tool.is_some() => {
                 let w = wild_tool.expect("wild");
-                cmds.write(PlayerCommand(Cmd::Gather { spot: w.id, habitat: w.habitat, node: w.node }));
+                send(Cmd::Gather { spot: w.id, habitat: w.habitat, node: w.node });
             }
             Some(h) if h.edible() && !farm::on_farm(ahead) => {
                 cmds.write(PlayerCommand(Cmd::Eat));
@@ -675,10 +735,10 @@ fn act(
             Some(h @ (Item::Hoe | Item::WateringCan)) if game.tools.of(h) > 0 => {
                 // (a better tool works on along the row the player faces)
                 let d = if facing.x.abs() > facing.y.abs() { (facing.x.signum() as i32, 0) } else { (0, facing.y.signum() as i32) };
-                cmds.write(PlayerCommand(Cmd::UseRow(ahead, d)));
+                send(Cmd::UseRow(ahead, d));
             }
             Some(_) => {
-                cmds.write(PlayerCommand(Cmd::UseOn(ahead)));
+                send(Cmd::UseOn(ahead));
             }
             None => {}
         }
@@ -705,8 +765,8 @@ fn react(mut events: MessageReader<GameEvent>, game: Res<Game>, mut q: Query<(&m
                     Item::WateringCan => Anim::Use,
                     _ => Anim::Chop,
                 });
-                anim.rate = 1.35;
-                mv.busy = 0.42;
+                anim.rate = 1.6;
+                mv.busy = SWING_SECS;
             }
             Ev::Hurt(_) => {
                 anim.trigger(Anim::Hit);
@@ -714,8 +774,8 @@ fn react(mut events: MessageReader<GameEvent>, game: Res<Game>, mut q: Query<(&m
             }
             Ev::Planted(..) | Ev::Harvested(..) | Ev::Refilled | Ev::Gifted(..) => {
                 anim.trigger(Anim::Interact);
-                anim.rate = 1.5;
-                mv.busy = 0.3;
+                anim.rate = 1.8;
+                mv.busy = REACH_SECS;
             }
             Ev::Ate(..) => {
                 anim.trigger(Anim::Use);

@@ -90,6 +90,10 @@ Stand: 2026-12-18 · Version im Code: siehe `Cargo.toml` · Arbeitszweig `claude
 - **v3.1.3** Grafik-Einstellung und Automatik
   - Menü → „Spiel“ hat jetzt „Grafik: Hoch / Mittel / Niedrig“ (vorher gab es keine Einstellung dafür). Auflösung und Leuchten ändern sich sofort, Gras und Bäume nach dem nächsten Laden.
   - Kommt ein Android-Gerät nicht mit (unter 45 Bildern pro Sekunde über zweimal 6 Sekunden), vereinfacht das Spiel von selbst: erst gröbere Auflösung, dann noch gröber und ohne Leuchten, dann die nächst niedrigere Grafikstufe mit Hinweis. Ein Bildschirm, der selbst nur 30 Bilder zeigt (Stromsparen), löst nichts aus. Zurück geht es nur über das Menü.
+- **v3.2** Flüssigeres Arbeiten („Gameplay optimieren“)
+  - Knopf halten: X gehalten arbeitet weiter, Feld für Feld (hacken, säen, gießen, mähen, abbauen), solange es dort etwas zu tun gibt. A gehalten erntet und sammelt weiter. Essen, Angel und Möbel wiederholen sich nie.
+  - Richtiges Werkzeug von selbst: Steht ein Stein, Holz oder Unkraut im Weg (Hof, Wildnis, Mine) und ein anderes Werkzeug ist in der Hand, nimmt die Figur das passende aus der Leiste. Der Hinweis an der X-Taste zeigt schon vorher, was passiert. Aufgestellte Dinge (Truhen, Sprenger) sind ausgenommen.
+  - Kürzere Pausen: ein Schlag hält die Figur 0,3 s fest (vorher 0,42), Säen und Ernten 0,18 s (vorher 0,3).
 
 ## Offen / bekannt
 

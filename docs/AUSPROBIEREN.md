@@ -2,6 +2,13 @@
 
 Neuester Eintrag oben. Was du nach einer Stufe im Spiel ansehen kannst.
 
+## v3.2 – Flüssigeres Arbeiten
+
+1. Hacke nehmen, X gedrückt halten und langsam vorwärts laufen: Die Figur hackt ein Feld nach dem anderen. Genauso mit Samen und Gießkanne.
+2. Mit der Hacke vor einen Stein oder Ast stellen und X drücken: Die Figur nimmt von selbst Spitzhacke oder Axt. An der X-Taste steht schon vorher „Zerschlagen“.
+3. Reife Pflanzen: A gedrückt halten und an der Reihe entlanglaufen.
+4. Achte darauf, ob sich Hacken und Säen jetzt zügiger anfühlen (die Pause nach jedem Schlag ist kürzer).
+
 ## v3.1.3 – Grafik-Einstellung und Automatik
 
 1. Menü öffnen, ganz rechts „Spiel“: Dort steht „Grafik: Hoch“. Antippen (oder A) schaltet auf Mittel, Niedrig und wieder Hoch.

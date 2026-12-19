@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.0 (2026-12-19)
+
+- Knopf halten arbeitet weiter: X gehalten hackt, sät, gießt und baut ab, Feld für Feld
+- A gehalten erntet und sammelt weiter
+- Das richtige Werkzeug kommt von selbst zur Hand, wenn Stein, Holz oder Unkraut im Weg ist (Hof, Wildnis, Mine)
+- Kürzere Pausen nach jedem Schlag und beim Säen und Ernten
+
 ## 3.1.3 (2026-12-18)
 
 - Menü → Spiel: neue Einstellung „Grafik: Hoch / Mittel / Niedrig“
